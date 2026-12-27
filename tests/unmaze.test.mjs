@@ -91,7 +91,7 @@ test('walk serves the map to this computer only', async (t) => {
   t.after(() => child.kill());
   const url = await new Promise((resolve, reject) => {
     let out = '';
-    child.stdout.on('data', (d) => { out += d; const m = out.match(/http:\/\/localhost:\d+\//); if (m) resolve(m[0]); });
+    child.stdout.on('data', (d) => { out += d; const m = out.match(/http:\/\/localhost:\d+\//); if (m) resolve(m[0].replace('localhost', '127.0.0.1')); }); // Node 18 only tries ::1 for localhost
     child.on('exit', () => reject(new Error(out)));
   });
   assert.equal((await fetch(url)).status, 200);
