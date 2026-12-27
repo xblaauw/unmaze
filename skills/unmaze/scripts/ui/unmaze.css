@@ -1,0 +1,62 @@
+/* Plain on purpose: this stage is about flow. Visual design comes later. */
+:root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 50%, Canvas); --faint: color-mix(in srgb, CanvasText 22%, Canvas); }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 0 24px 64px; max-width: 72ch; background: Canvas; color: CanvasText; }
+body.unmaze-overview { max-width: none; }
+.unmaze-overview section, .unmaze-overview main > p { max-width: 90ch; }
+h1 { font-size: 24px; line-height: 1.25; margin: 24px 0 4px; }
+h2 { font-size: 17px; margin: 32px 0 4px; }
+p { margin: 4px 0 12px; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button.plain { background: none; border: 0; padding: 0; color: LinkText; text-align: left; }
+textarea { display: block; width: 100%; box-sizing: border-box; }
+li { margin: 4px 0; }
+:focus-visible { outline: 2px solid LinkText; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.unmaze-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 -24px; padding: 8px 24px; background: Canvas; border-bottom: 1px solid CanvasText; font-size: 14px; }
+body:not(.unmaze-overview) .unmaze-bar { width: 100vw; box-sizing: border-box; }
+.unmaze-bar + *, .unmaze-overview main { margin-top: 12px; }
+.unmaze-bar nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.unmaze-bar [aria-current] { color: inherit; font-weight: 600; text-decoration: none; }
+.unmaze-bar form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; }
+.unmaze-foot { margin-top: 48px; border-top: 1px solid var(--faint); font-size: 14px; }
+.unmaze-foot h2 { font-size: 14px; margin-top: 16px; }
+.unmaze-over { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; padding: 24px; background: Canvas; text-align: center; }
+
+#unmaze-situation { display: block; margin-top: 4px; max-width: 90ch; }
+.hint button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: inherit; font-size: 12px; line-height: 1; cursor: help; }
+.hint [role=tooltip] { display: none; position: fixed; z-index: 3; box-sizing: border-box; width: max-content; max-width: min(44ch, calc(100vw - 16px)); padding: 8px 12px; background: Canvas; color: CanvasText; border: 1px solid CanvasText; font-size: 14px; font-weight: 400; line-height: 1.45; }
+.hint.open [role=tooltip] { display: block; }
+
+.map { overflow: auto; margin: 0 -24px; padding: 0 24px; border-block: 1px solid var(--faint); }
+.map svg { display: block; }
+.scroll { overflow-x: auto; }
+.node rect { fill: Canvas; stroke: CanvasText; }
+.node text { fill: CanvasText; font-size: 13.5px; }
+.head { fill: CanvasText; font-size: 12px; opacity: .75; }
+.node .tag { font-size: 11px; opacity: .75; }
+.node .step { fill: LinkText; font-size: 12px; font-weight: 700; }
+.node.problem rect { stroke-width: 2.5; }
+.node.shut, .edge.shut, .edge.shut.on { opacity: .15; }
+.node.lost rect { stroke-dasharray: 5 4; }
+.node:hover rect, .node:focus-visible rect, .node.on rect { stroke: LinkText; stroke-width: 2.5; }
+.edge path { fill: none; stroke: var(--line); }
+.edge.back path { stroke-dasharray: 4 4; }
+.edge.global { display: none; }
+.show-global .edge.global, .edge.global.on { display: inline; }
+.edge text { display: none; fill: CanvasText; font-size: 12px; paint-order: stroke; stroke: Canvas; stroke-width: 5px; pointer-events: none; }
+.edge.on path { stroke: LinkText; stroke-width: 2; }
+.edge.on text { display: inline; }
+.tracing .edge:not(.on), .tracing .node:not(.on) { opacity: .3; }
+marker path { fill: var(--line); }
+
+table { border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 5px 16px 5px 0; border-bottom: 1px solid var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+thead th { font-weight: 600; }
+.goals, .findings { list-style: none; padding: 0; }
+.goals > li { padding: 10px 0; border-bottom: 1px solid var(--faint); }
+.fold { padding: 6px 0; border-bottom: 1px solid var(--faint); }
+#unmaze-pending { padding: 10px 12px; border: 1px solid CanvasText; }
+a[data-when]::after { content: " (only when " attr(data-when) ")"; }
+.goals p { margin: 2px 0; }

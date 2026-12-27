@@ -1,0 +1,62 @@
+# Unmaze
+
+An idea for an app arrives as a tangle: people, features, screens, worries and exceptions, all at once. Design it like that and the app becomes the maze.
+
+Unmaze is a skill for coding agents that untangles the idea **before** anyone designs or builds. You pour everything out. The agent takes it apart and builds it back up with you: why, for whom, what it is about, what happens to it, what people come to do. Then it draws the app as bare linked pages that you can walk through in your browser.
+
+It is the step before a visual design skill. First: what is it, for whom, and how do people get through it? Then: what does it look like?
+
+## Install
+
+Unmaze follows the open [Agent Skills](https://agentskills.io) format, so it works with any agent that reads it. It needs Node.js 18 or later, and nothing else: no packages, no account, no internet.
+
+With the [skills installer](https://github.com/vercel-labs/skills), which puts it where your agent looks:
+
+```sh
+npx skills add xblaauw/unmaze
+```
+
+Or by hand: copy the folder `skills/unmaze` into the folder where your agent looks for skills, for instance `.claude/skills/` for Claude Code or `.agents/skills/` for agents that share that folder.
+
+## Use
+
+Ask your agent for it, in your own words:
+
+> Use unmaze. I want an app for our tool library: people borrow tools, volunteers hand them out on Saturday, and things go missing...
+
+It also works on an app that exists: it draws the part you want to change as it is today, changes the drawing with you, and ends with a list of what to change in the app.
+
+What you get is a folder `unmaze/` in your project, with a short brief and the approved map. The next step, a design skill or the build, starts from those.
+
+## What it does
+
+1. **Pour it out.** You tell everything, in any order.
+2. **From the ground up.** Why, people, things, life, jobs: one at a time, each with its own yes.
+3. **The brief.** Requirements, words, and goals that can be checked.
+4. **The map.** One part at a time, as plain linked pages.
+5. **Improve.** Agents who have never seen it try to find their way, and the weakest place is fixed.
+6. **The walk.** You try it in the browser and leave notes.
+7. **Align.** Each problem is fixed in the layer it comes from.
+8. **Hand over.** To a design skill, then the build.
+
+The hard part of all this is seeing what is *missing*. The tool that comes with the skill lays people, things and moments over each other and asks about the empty squares.
+
+Step 5 works best when your agent can start subagents. Without them, the skill says that nobody new has tried the map, and goes on.
+
+## What it does not do
+
+It does not design how things look, choose technology or write app code. It is not meant for landing pages or tools with one screen. And agents who try a map are not people: they show where a map is unclear, never how many people will succeed. What it is based on, and how strong that is, is in [evidence.md](skills/unmaze/reference/evidence.md).
+
+## Privacy
+
+Everything stays on your computer. `walk` serves the map on localhost only and writes your clicks and notes to `unmaze/feedback/` in your project. Look at that folder before you publish a project.
+
+## Development
+
+```sh
+node --test tests/*.test.mjs
+```
+
+## License
+
+[MIT](LICENSE)
