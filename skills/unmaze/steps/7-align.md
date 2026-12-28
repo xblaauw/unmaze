@@ -27,6 +27,8 @@ Settle it there first, in the brief, with the user. Then go through every page t
 
 Tell the user what you saw and what you propose, as a short list: what happened, which layer it comes from, what you would change. Ask where you are unsure what they meant; do not invent a reason. Do not touch the maps before they agree. Then edit, run `check`, and walk again. Work the decisions in one after the other, and `keep` a version after each: "What changed" in the browser then shows the user one decision at a time. Expect two or three rounds per part.
 
+**Somebody else has to see it first?** `share --kind media` makes pictures, a PDF and one html file for on a phone, to send in a chat. What they answer is a remark like any other.
+
 **Then the next part.** When the report says a part is approved, record it in the log and go straight on; do not ask whether to continue. Add the next user type or group of goals to the same map, and go through steps 4 to 7 for that part. Earlier parts stay as agreed unless the new one affects them; `changes <map>` shows whether it does. When everything in the brief has its place, let the user walk the whole once.
 
 **Gate:** the user approves a map, with the button or in words. A part that is agreed is not the whole. A preference is not an approval. Then write the fixed points into the brief, the few parts of the structure that later features must fit into, and set `<meta name="unmaze:accepted" content="<map>">` in `brief.html`. Keep the other maps unless the user wants them gone.
