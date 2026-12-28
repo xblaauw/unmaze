@@ -83,6 +83,8 @@ export function readBrief(dir) {
     if (n.tag === 'dd' && terms.length) terms[terms.length - 1].meaning = text(n);
   }
   return {
+    lang: first(t, byTag('html'))?.attrs.lang?.match(/^\s*([a-z]{2,3}(-[a-z0-9]+)*)\s*$/i)?.[1] ?? 'en',
+    dir: first(t, byTag('html'))?.attrs.dir?.trim().toLowerCase() ?? null,
     name: text(first(t, byTag('h1'))) || text(first(t, byTag('title'))),
     purpose: text(first(t, byId('purpose'))),
     system: text(first(t, byId('system'))),
