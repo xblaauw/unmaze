@@ -9,6 +9,7 @@ For every kind of thing the app is about:
 - **A collection page** lists them: Products. It is named in the plural.
 - **An item page** shows one: Product. It is named in the singular.
 - The list leads to the item, and the item leads back to the list.
+- **One list per thing.** From every related thing people come to the same list, showing only what belongs there: "Tools of this owner". Not a second list page.
 
 People work in this rhythm: overview, one item, back to the overview, next item. Where the overview is missing, they feel lost, even if every link works.
 
@@ -31,7 +32,8 @@ If a loan belongs to a tool and a member, the Loan page links to both. The Tool 
 
 - Making a new one starts at the list. It may start from a related thing too.
 - After making it, people land on the thing they made, or on a page that says what happens now.
-- **Say that it worked.** After every action, the page people land on says what just happened and what comes next: "Approved. It ships today." Write that line on the page. Without it people wonder, go back, or do it twice.
+- **Say that it worked.** After every action, the page people land on says what just happened and what comes next. Describe that line on the page: "Message after approving: the invoice is approved, and when it is paid". Without it people wonder, go back, or do it twice.
+- **Say when it is finished.** At the end of a goal, the page says that it is done and nothing is left to do. If choices are still open, it says how many.
 - Changing happens at the item, and returns to it.
 - Deleting is confirmed, or can be undone, and returns to the list.
 - Cancelling returns to where it started.
