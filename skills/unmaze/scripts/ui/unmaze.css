@@ -22,34 +22,151 @@ body:not(.unmaze-overview) .unmaze-bar { width: 100vw; box-sizing: border-box; }
 .unmaze-bar form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; }
 .unmaze-foot { margin-top: 48px; border-top: 1px solid var(--faint); font-size: 14px; }
 .unmaze-foot h2 { font-size: 14px; margin-top: 16px; }
+/* Without this file, the reader sees that the others are missing too. */
+.unzip-first { display: none; }
 .unmaze-over { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; padding: 24px; background: Canvas; text-align: center; }
 
 #unmaze-situation { display: block; margin-top: 4px; max-width: 90ch; }
 .hint button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: inherit; font-size: 12px; line-height: 1; cursor: help; }
 .hint [role=tooltip] { display: none; position: fixed; z-index: 3; box-sizing: border-box; width: max-content; max-width: min(44ch, calc(100vw - 16px)); padding: 8px 12px; background: Canvas; color: CanvasText; border: 1px solid CanvasText; font-size: 14px; font-weight: 400; line-height: 1.45; }
 .hint.open [role=tooltip] { display: block; }
+/* The icon of an agreed word stands with the word, in its color. */
+.icon { flex: none; margin-right: .3em; vertical-align: -.15em; }
+nav.global a { display: inline-block; margin-right: .6em; }
+/* An agreed word: quiet until someone wants to know what it means. */
+.hint.word button { width: auto; height: auto; border: 0; border-bottom: 1px dotted var(--line); border-radius: 0; font: inherit; line-height: inherit; }
+.words th[scope=row] { font-weight: 600; white-space: nowrap; }
+
+/* The views: a row of names, each with the question it answers. */
+.unmaze-overview #views, .unmaze-overview #views > * { max-width: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.tabs button { display: flex; flex-direction: column; flex: 1 1 150px; max-width: 230px; padding: 8px 12px; text-align: left; border: 1px solid var(--faint); background: none; color: inherit; font-size: 13px; line-height: 1.35; }
+.tabs strong { font-size: 15px; }
+.tabs [aria-selected=true] { border-color: LinkText; box-shadow: inset 0 0 0 1px LinkText; }
+.asks { display: none; }
+.controls label { margin-right: 12px; white-space: nowrap; }
+.controls .hint { margin-right: 12px; }
+#views:not([data-view=clicks]):not([data-view=network]) .nav-lines { display: none; }
+.legend { display: none; position: sticky; top: var(--bar, 0); z-index: 1; flex-wrap: wrap; gap: 4px 18px; padding: 8px 0; background: Canvas; font-size: 14px; }
+.legend span { display: inline-flex; align-items: center; white-space: nowrap; }
+.legend .mark { margin-right: .4em; }
+.icons-only .legend { display: flex; }
+.map svg.small, .icons-only .map svg.full { display: none; }
+.icons-only .map svg.small { display: block; }
+.tip { position: fixed; z-index: 3; padding: 4px 10px; max-width: 44ch; background: CanvasText; color: Canvas; font-size: 14px; pointer-events: none; }
 
 .map { overflow: auto; margin: 0 -24px; padding: 0 24px; border-block: 1px solid var(--faint); }
-.map svg { display: block; }
+.map > svg { display: block; }
 .scroll { overflow-x: auto; }
 .node rect { fill: Canvas; stroke: CanvasText; }
 .node text { fill: CanvasText; font-size: 13.5px; }
 .head { fill: CanvasText; font-size: 12px; opacity: .75; }
 .node .tag { font-size: 11px; opacity: .75; }
+.small .node .tag { opacity: 1; paint-order: stroke; stroke: Canvas; stroke-width: 4px; }
 .node .step { fill: LinkText; font-size: 12px; font-weight: 700; }
 .node.problem rect { stroke-width: 2.5; }
-.node.shut, .edge.shut, .edge.shut.on { opacity: .15; }
+.edge.shut, .edge.shut.on, .chip.shut { opacity: .15; }
+/* A faded block still covers the lines behind it. */
+svg .node.shut > :not(rect), .box.shut > :not(rect) { opacity: .15; }
+.node.shut > rect, .box.shut > rect { stroke: var(--faint); }
+.edge.none { display: none; }
 .node.lost rect { stroke-dasharray: 5 4; }
 .node:hover rect, .node:focus-visible rect, .node.on rect { stroke: LinkText; stroke-width: 2.5; }
 .edge path { fill: none; stroke: var(--line); }
 .edge.back path { stroke-dasharray: 4 4; }
 .edge.global { display: none; }
 .show-global .edge.global, .edge.global.on { display: inline; }
+.map svg { color: CanvasText; }
+.node:focus-visible, .box:focus-visible, .edge:focus-visible { outline: none; }
 .edge text { display: none; fill: CanvasText; font-size: 12px; paint-order: stroke; stroke: Canvas; stroke-width: 5px; pointer-events: none; }
-.edge.on path { stroke: LinkText; stroke-width: 2; }
+.edge.on path { stroke: LinkText; }
+.edge.on:not(.flow) path { stroke-width: 2; }
 .edge.on text { display: inline; }
-.tracing .edge:not(.on), .tracing .node:not(.on) { opacity: .3; }
+.tracing .edge:not(.on), .tracing svg .node:not(.on):not(.shut) > :not(rect), .tracing .box:not(.on) > :not(rect) { opacity: .3; }
+.tracing .node:not(.on) > rect, .tracing .box:not(.on) > rect { stroke: var(--faint); }
 marker path { fill: var(--line); }
+/* Icons and marks are paths too: the rules for lines are for the line itself. */
+.edge .reach { stroke: transparent; stroke-width: 14; stroke-dasharray: none; }
+.edge.on .reach { stroke: transparent; stroke-width: 14; }
+[data-view=network] .edge:not(.on) path:not(.reach) { stroke: color-mix(in srgb, CanvasText 34%, Canvas); }
+.edge[data-both], .flow, [data-view=groups] .box { cursor: pointer; }
+.flow circle { fill: Canvas; stroke: var(--faint); }
+.edge.flow text, .edge.named text { display: inline; }
+.said text { fill: LinkText; font-size: 12px; paint-order: stroke; stroke: Canvas; stroke-width: 4px; }
+.box > rect { fill: Canvas; stroke: CanvasText; }
+.box:hover > rect, .box:focus-visible > rect, .box.on > rect, .chosen > rect { stroke: LinkText; stroke-width: 2.5; }
+.box text { fill: CanvasText; font-size: 13px; }
+.box .title { font-size: 15px; font-weight: 600; }
+.box .tag { font-size: 11px; }
+.box .row text { font-size: 12.5px; }
+.box a.row text { fill: LinkText; }
+.box .row .step { fill: LinkText; font-weight: 700; }
+.box .row.on text { fill: LinkText; font-weight: 600; }
+.state circle { fill: none; stroke: CanvasText; }
+.state text { font-size: 12.5px; }
+.rule { stroke: var(--faint); }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 2px 8px; border: 1px solid var(--line); background: Canvas; color: CanvasText; font-size: 14px; line-height: 1.25; text-decoration: none; }
+.chip:hover, .chip:focus-visible { border-color: LinkText; }
+.chip.problem { border-width: 2px; }
+.chip .icon { margin: 0; }
+.chip .mark { display: none; flex: none; }
+.icons-only .way .chip.drawn .name, .icons-only .focus li .chip.drawn .name { display: none; }
+.icons-only .way .chip.drawn .mark, .icons-only .focus li .chip.drawn .mark { display: block; }
+.way { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.way > p { flex-basis: 100%; margin: 0; font-size: 14px; }
+.way.on .chip { border-color: LinkText; }
+.tracing .way[data-way]:not(.on) { opacity: .3; }
+.rows h3 { margin: 24px 0 0; font-size: 15px; }
+.goal { display: grid; grid-template-columns: minmax(180px, 26ch) 1fr; gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--faint); }
+.goal > p { margin: 4px 0; font-size: 14px; }
+.goal.shut { opacity: .3; }
+.goal.shut .chip { opacity: 1; }
+
+.focus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px) minmax(0, 1fr); gap: 0; max-width: 1240px; padding-bottom: 20px; }
+.focus h3 { margin: 0 0 8px; font-size: 14px; }
+.focus section { padding: 16px; }
+.focus section:first-child { padding-left: 0; padding-right: 0; }
+.focus section:last-child { padding-left: 0; padding-right: 0; }
+.focus section:last-child > :not(ul) { margin-left: 16px; }
+.focus ul, #behind ul { list-style: none; margin: 0; padding: 0; }
+.focus li, #behind li { display: flex; align-items: center; margin: 0 0 8px; }
+.focus li { display: grid; grid-template-columns: 215px minmax(0, 1fr); }
+.focus section:last-child li { grid-template-columns: minmax(0, 1fr) 215px; }
+.focus li .chip { justify-self: end; }
+.focus section:last-child li .chip { justify-self: start; }
+.icons-only .focus li { grid-template-columns: 150px minmax(0, 1fr); }
+.icons-only .focus section:last-child li { grid-template-columns: minmax(0, 1fr) 150px; }
+.via { position: relative; flex: 1 1 90px; min-width: 60px; padding: 0 14px 2px 8px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.3; margin-bottom: 1.2em; }
+.via.back { border-bottom-style: dashed; }
+.via::after { content: ""; position: absolute; right: 0; bottom: -5px; border: solid transparent; border-width: 4.5px 0 4.5px 9px; border-left-color: var(--line); }
+.middle { padding: 16px; border: 2px solid CanvasText; }
+.middle .chip { border: 0; padding: 0; font-size: 18px; font-weight: 600; }
+.trail { margin: 10px 0; font-size: 14px; }
+
+#behind { position: sticky; bottom: 0; z-index: 1; max-height: 36vh; overflow: auto; margin: 0 -24px; padding: 12px 24px; background: Canvas; border-block: 1px solid CanvasText; font-size: 14px; }
+#behind h3 { margin: 0 0 4px; font-size: 16px; }
+#behind h4 { margin: 8px 0; font-size: 14px; }
+#behind li { margin: 0; gap: 8px; }
+#behind li .chip { flex: none; border: 0; padding: 0; min-height: 26px; }
+#behind .via { flex: 0 1 auto; margin: 0; padding: 0; border: 0; }
+#behind .via::before { content: "“"; }
+#behind .via::after { content: "”"; position: static; border: 0; }
+#behind .via + .chip::before { content: "→"; margin-right: 4px; }
+.shut-it { float: right; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; font-size: 20px; line-height: 1; }
+.sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; }
+
+@media (max-width: 900px) {
+  .tabs button { flex: 1 1 30%; }
+  .tabs span { display: none; }
+  .asks { display: inline; font-weight: 600; }
+}
+@media (max-width: 700px) {
+  .legend { flex-wrap: nowrap; overflow-x: auto; }
+  .goal, .focus { grid-template-columns: minmax(0, 1fr); }
+  #views .focus li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .focus section, .focus section:last-child > :not(ul) { padding: 12px 0; margin-left: 0; }
+}
 
 table { border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; vertical-align: top; padding: 5px 16px 5px 0; border-bottom: 1px solid var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }

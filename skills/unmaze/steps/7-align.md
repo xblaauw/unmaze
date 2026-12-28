@@ -17,7 +17,7 @@ The report puts the path the user took next to the one you intended. Where they 
 | Layer | Sounds like |
 |---|---|
 | Why, people | "Actually, they would never use this" |
-| Things | "That is not the same as...", "where is the list of...?" |
+| Things | "That is not the same as...", "where is the list of...?", another word for something that has one |
 | Life | "And who checks this?", "what if it is sold out?" |
 | Jobs | "I would not come here for that" |
 | Page | "I need to see ... before I can decide" |

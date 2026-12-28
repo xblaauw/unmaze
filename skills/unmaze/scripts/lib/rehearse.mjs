@@ -12,7 +12,8 @@ export const folder = (dir) => join(dir, 'rehearsals');
 const fileOf = (dir, id) => join(folder(dir), `${id}.jsonl`);
 
 /** Changes when the map does, so rehearsals of an older version do not count. */
-export const versionOf = (map, brief) => createHash('sha256').update(JSON.stringify([map.pages, map.journeys, brief?.goals, brief?.users])).digest('hex').slice(0, 12);
+// Icons and the plain text are not what the agents chose by, so they do not make it another version.
+export const versionOf = (map, brief) => createHash('sha256').update(JSON.stringify([map.pages, map.journeys, brief?.goals, brief?.users], (k, v) => (['plain', 'icon'].includes(k) ? undefined : v))).digest('hex').slice(0, 12);
 
 /** By version and not by name, so what was found stays with a map that gets renamed. */
 export function findMap(unmaze, { map, version }) {
@@ -112,7 +113,7 @@ export function stepRehearsal(unmaze, id, action, why, clear) {
   write({ type: 'visit', page: target.id, from: at, via: link.label });
   const next = screen(unmaze, map, id, as, target.id).text;
   // Sketches do not change, so without this people think that what they did was lost.
-  return link.kind === 'action' ? `(You did "${link.label}". This is a sketch, so examples on the pages may still show how things were before.)\n\n${next}` : next;
+  return link.kind === 'action' ? `(You did "${link.label}". This is a sketch, so the pages do not change with it.)\n\n${next}` : next;
 }
 
 /** Every rehearsal of this version of the map, measured by whether the goal was reached and not by the route. */
