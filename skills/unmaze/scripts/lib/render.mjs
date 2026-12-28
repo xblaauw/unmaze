@@ -4,6 +4,7 @@ import { points } from './findings.mjs';
 import { drawIcon, wordOfLink, wordOfPage } from './icons.mjs';
 import { clean, nonce, policy } from './safe.mjs';
 import { clicks, esc, hint, views } from './views.mjs';
+import { byWhom, relationsIn, unite, versionName } from './versions.mjs';
 import { agreedWords } from './words.mjs';
 
 /** Where everything is while `walk` serves it. In a shared zip it is elsewhere: see share.mjs. */
@@ -19,7 +20,7 @@ const iconWord = (w) => drawIcon(w, { beside: w.word }) + esc(w.word);
 const pageLink = (site, map, p, agreed, more = '') => `<a href="${esc(site.page(map.name, p.id))}"${more}>${drawIcon(wordOfPage(p, agreed), { beside: p.title })}${esc(p.title)}</a>`;
 
 /** One whole document. `title` and `body` are HTML already. */
-const shell = (site, title, body, state, { lang = 'en', kind = '' } = {}) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width"><title>${title}</title><link rel="stylesheet" href="${esc(site.ui('unmaze.css'))}" nonce="${nonce}"></head><body${kind && ` class="${kind}"`}>${body}<script nonce="${nonce}">window.UNMAZE=${json({ shared: site.shared, ...state })}</script><script src="${esc(site.ui('unmaze.js'))}" nonce="${nonce}"></script></body></html>`;
+const shell = (site, title, body, state, { lang = 'en', kind = '' } = {}) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width"><title>${title}</title><link rel="icon" href="data:,"><link rel="stylesheet" href="${esc(site.ui('unmaze.css'))}" nonce="${nonce}"></head><body${kind && ` class="${kind}"`}>${body}<script nonce="${nonce}">window.UNMAZE=${json({ shared: site.shared, ...state })}</script><script src="${esc(site.ui('unmaze.js'))}" nonce="${nonce}"></script></body></html>`;
 const OVERVIEW = { kind: 'unmaze-overview' };
 
 const ROWS = [
@@ -94,7 +95,7 @@ const fold = (title, body) => `<details class="fold"><summary>${title}</summary>
 /** The map the overview starts with: the approved one, or else the first. */
 export const firstMap = ({ brief, maps }) => maps.find((m) => m.name === brief?.accepted) ?? maps[0];
 
-export function overview(unmaze, results, current, site = SERVED) {
+export function overview(unmaze, results, current, site = SERVED, since = null) {
   const { brief } = unmaze;
   if (!unmaze.maps.length) return shell(site, 'Unmaze', `<main><h1>${esc(brief?.name ?? 'Unmaze')}</h1><p>There are no maps yet.</p></main>`, {}, OVERVIEW);
   const map = unmaze.maps.find((m) => m.name === current) ?? firstMap(unmaze);
@@ -117,10 +118,11 @@ export function overview(unmaze, results, current, site = SERVED) {
 ${several ? '<span>Alternatives for the same app:</span> ' : ''}<nav aria-label="Alternatives">${unmaze.maps.map((m) => `<a href="${esc(site.overview(m.name))}"${m === map ? ' aria-current="page"' : ''}>${esc(m.title)}${brief?.accepted === m.name ? ' (approved)' : ''}</a>`).join(' ')}</nav></header>
 <main>
 ${site.shared ? `<p class="unzip-first"><strong>Unzip the whole file first, and then open this one.</strong> It needs the files beside it.</p>
-<p>This is a copy to look at. What you click or walk here is not sent or saved anywhere, so tell the person who gave it to you what you think.</p>` : ''}
+${site.by ? `<p><strong>${esc(site.by)}</strong></p>` : ''}<p>This is a copy to look at. What you click or walk here is not sent or saved anywhere, so tell the person who gave it to you what you think.</p>` : ''}
 <p id="unmaze-pending" hidden>You were trying: <strong></strong>. Did you get there? <button type="button" data-end="done">Yes</button> <button type="button" data-end="gave-up">No, I got stuck</button> <button type="button" data-end="looked">I was only looking</button></p>
 <p class="purpose">${esc(brief?.purpose)}</p>
 <h1>${esc(map.title)}</h1><p>${esc(map.idea)}</p>
+${since?.groups.length ? `<p><a href="/compare?map=${encodeURIComponent(map.name)}">What changed</a> since ${esc(versionName(since.from))}, one decision at a time.</p>` : ''}
 ${agreed.length ? `<section><h2>The agreed words</h2><p>One word for each thing, on every page and in every conversation. If a word is wrong, say so first: everything below is built from them.${agreed.some((w) => w.icon) ? ' Any icon can be changed too.' : ''}</p><div class="scroll">${wordsTable(brief, agreed)}</div></section>
 <h2>The map</h2>` : ''}
 ${look.html}
@@ -132,7 +134,8 @@ ${people.length ? fold('Users', `<div class="scroll">${usersTable(a, brief, pers
 ${brief ? fold('Requirements', `<div class="scroll">${coverageTable(site, map, brief, agreed)}</div>${orphans.length ? `<p>Serving no requirement: ${orphans.map((c) => `${esc(c.id)} ${esc(c.text)}`).join(', ')}.</p>` : ''}`) : ''}
 ${findings.length ? findingsFold(findings) : ''}
 ${brief?.questions.length ? fold(`Open questions (${brief.questions.length})`, `<ul>${brief.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`) : ''}</section>
-${site.shared ? '<section><h2>Going on with it</h2><p>This can be continued in a coding agent, from the same zip. README.txt says how.</p></section>' : `<section><h2>When you are done</h2>
+${site.talks ? `<section><h2>How it came about</h2><p><a href="${esc(site.talks)}">The conversations about this map</a>, from beginning to end.</p></section>` : ''}
+${site.shared ? (site.goOn ? '<section><h2>Going on with it</h2><p>This can be continued in a coding agent, from the same zip. README.txt says how.</p></section>' : '') : `<section><h2>When you are done</h2>
 <label for="closing">Anything to add?</label><textarea id="closing" rows="3"></textarea>
 ${several ? `<p><label><input type="checkbox" id="prefer"> I prefer this map, ${esc(map.title)}</label></p>` : ''}
 <p><button type="button" id="hand-back">Hand back for changes</button> <button type="button" id="approve">${isPart ? 'This part is right, go on' : `Approve ${esc(map.title)}`}</button> ${hint('the two buttons', `Hand back: your agent reads your notes and proposes changes, then you walk again. ${isPart ? 'This part is right: your agent goes on to the next part.' : 'Approve: this becomes the structure to build.'} Nothing is built the moment you press it.`)}</p>${isPart ? `<p>This map covers ${goalsOf(map, brief).length} of the ${brief.goals.length} goals. The others come after it.</p>` : ''}</section>`}
@@ -145,6 +148,64 @@ ${several ? `<p><label><input type="checkbox" id="prefer"> I prefer this map, ${
     first: people.length > 1 ? people[0].id : null,
     journeys: map.journeys.map((j) => ({ goal: j.goal, title: [brief?.goals.find((g) => g.id === j.goal)?.text, map.journeys.filter((x) => x.goal === j.goal).length > 1 && j.title].filter(Boolean).join(': ') || j.title, situation: brief?.goals.find((g) => g.id === j.goal)?.start, start: j.steps[0], users: a.journeys[j.index].users })),
   }, OVERVIEW);
+}
+
+const ABOUT = { word: 'Word', meaning: 'What it means:', not: 'Not called:', belongs: 'Belongs to:', state: 'What can happen to', page: 'Page', access: 'Who can open', about: 'What it is about:', text: 'Text on', nav: 'In the menu:', link: 'Link', goal: 'Goal', way: 'Path of', person: 'User type', icons: 'Another icon for' };
+const KIND = { new: ['+', 'New'], gone: ['−', 'Gone'], changed: ['~', 'Changed'] };
+const badge = (kind) => `<b class="kind ${kind}" role="img" aria-label="${KIND[kind][1]}">${KIND[kind][0]}</b>`;
+
+/** One difference in words: what it was, and what it is now. */
+function partText(d, i) {
+  const list = (x) => (Array.isArray(x) ? (x.length ? `<ul>${x.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : 'nothing') : esc(x));
+  const label = d.what === 'page' && d.kind === 'changed' ? 'Page with another title:' : d.what === 'word' && d.kind === 'changed' ? 'Another word:' : ABOUT[d.what];
+  const both = `<dl><dt>Was</dt><dd>${list(d.was)}</dd><dt>Now</dt><dd>${list(d.now)}</dd></dl>`;
+  const more = d.what === 'text' ? `<details><summary>${[d.now.length && `${d.now.length} new`, d.was.length && `${d.was.length} gone`].filter(Boolean).join(', ')}</summary>${both}</details>`
+    : d.kind === 'changed' ? (d.was == null ? '' : both) : d.was ?? d.now ? `<p>${esc(d.was ?? d.now)}</p>` : '';
+  return `<li>${badge(d.kind)}<div><button type="button" class="plain" data-part="${i}">${label} <strong>${esc(d.name)}</strong></button>${more}</div></li>`;
+}
+
+/** What changed between two versions: a list of decisions, and one drawing of all versions in which one of them lights up. */
+export function changed(name, v, site = SERVED) {
+  const { map, brief } = unite(v.read);
+  const agreed = agreedWords(brief), everyone = brief?.users ?? [];
+  // Nothing is judged here, so no page gets the thick or broken border it has in the overview.
+  const a = { findings: [], dist: new Map(map.pages.map((p) => [p.id, 0])), journeys: [] };
+  const look = views({ map, a, brief, agreed, site, person: esc, sees: () => everyone.map((u) => u.id), only: ['network', 'groups', 'words'],
+    controls: '<span class="switch" role="group" aria-label="Which version"><button type="button" data-side="was" aria-pressed="false">Before</button><button type="button" data-side="now" aria-pressed="true">After</button></span> '
+      + `<span class="kinds">${Object.entries({ new: 'New', gone: 'Gone', changed: 'Changed' }).map(([k, t]) => `<span>${badge(k)} ${t}</span>`).join(' ')}</span>` });
+  // A change of the words opens in Words. A meaning or a state that changed along with pages is easier to see at those pages.
+  const opens = (parts) => (parts.some((d) => ['word', 'belongs'].includes(d.what) && !d.with.length) ? 'words' : parts.some((d) => d.on.page || d.on.from) ? 'network' : parts.some((d) => d.on.word || d.on.state) ? 'words' : null);
+  const FEW = 6;
+  const line = (g, i) => {
+    const all = g.parts.map((d, j) => [d, partText(d, j)]);
+    const text = (list) => `<ul>${list.map(([, t]) => t).join('')}</ul>`;
+    // What only came along with a new page or word is folded, and so are many links.
+    const ids = new Set(g.parts.map((d) => d.id)), many = g.parts.filter((d) => d.what === 'link').length > FEW && g.parts.some((d) => d.what !== 'link');
+    const along = ([d]) => d.with.some((id) => ids.has(id)) || (many && d.what === 'link'), folded = all.filter(along);
+    const who = g.heading ? '' : byWhom(g.version);
+    return `<li data-change="${i}"><button type="button" class="pick" aria-expanded="false"><strong>${esc(g.heading ? g.title : versionName(g.version))}</strong>${who ? ` <span>${esc(who)}</span>` : ''} <span>${esc(g.counts) || 'Nothing in this map or its words'}</span><i class="said-so"></i></button><div class="parts" hidden>
+<p class="judge"><button type="button" data-verdict="yes" aria-pressed="false">Yes</button> <button type="button" data-verdict="no" aria-pressed="false">No</button> <input aria-label="Note on this change" placeholder="Note" autocomplete="off"> <output></output></p>
+${text(all.filter((x) => !along(x)))}${folded.length ? `<details><summary>And ${folded.length} more that ${folded.length === 1 ? 'goes' : 'go'} with it</summary>${text(folded)}</details>` : ''}</div></li>`;
+  };
+  // Neighbours with the same heading stand under it together; a decision needs none.
+  const lists = [];
+  v.groups.forEach((g, i) => { if (lists.at(-1)?.heading !== g.heading) lists.push({ heading: g.heading, items: [] }); lists.at(-1).items.push(line(g, i)); });
+  const choose = (which, list) => `<select id="${which}" aria-label="${which === 'from' ? 'From version' : 'To version'}">${list.map((x) => `<option value="${esc(x.id)}"${x === v[which] ? ' selected' : ''}>${esc([versionName(x), byWhom(x)].filter(Boolean).join(', '))}</option>`).join('')}</select>`;
+  const [first, last] = [v.all.indexOf(v.from), v.all.indexOf(v.to)];
+  const where = (list, key) => Object.fromEntries(list.filter((x) => x.in).map((x) => [key(x), x.in]));
+  const body = `<header class="unmaze-bar"><a href="${esc(site.overview(name))}">← Overview</a> <strong>What changed</strong> <span class="range">from ${choose('from', v.all.slice(0, last))} to ${choose('to', v.all.slice(first + 1))}</span></header>
+<main><section class="changes" aria-label="What changed">
+${v.groups.length ? '<p class="steps"><button type="button" data-go="-1">← Previous</button> <button type="button" data-go="1">Next →</button> <span></span></p>' : '<p>Nothing changed between these two.</p>'}
+${lists.map((l) => `${l.heading ? `<h2>${esc(l.heading)}</h2>` : ''}<ol>${l.items.join('')}</ol>`).join('')}
+</section>${look.html}</main>`;
+  return shell(site, esc(`What changed · ${map.title}`), body, {
+    map: name, page: null, at: { overview: site.overview(name), pages: site.page(name, '') }, ...look.state, first: null, journeys: [],
+    compare: {
+      last: v.list.length - 1,
+      changes: v.groups.map((g) => ({ title: g.title, version: g.version.id, from: g.from, to: g.to, view: opens(g.parts), parts: g.parts.map(({ kind, on }) => ({ kind, on })) })),
+      in: { page: where(map.pages, (p) => p.id), word: where(brief?.words ?? [], (w) => w.id ?? w.word), state: Object.assign({}, ...(brief?.lives ?? []).map((x) => where(x.states, (s) => `${x.thing} > ${s.id ?? s.text}`))), relation: relationsIn(v.read) },
+    },
+  }, { kind: 'unmaze-overview compare' });
 }
 
 /** The page file stays untouched on disk: the header and "comes from" list exist only while serving, or in a shared zip. */

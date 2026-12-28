@@ -1,25 +1,31 @@
 // Writes and reads zip files. What is read comes from somebody else, so everything unusual is refused.
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
-const MAX = { file: 50e6, entries: 5000, unpacked: 100e6, path: 180 };
-const TYPES = /\.(html|css|js|json|md|txt)$/;
+export const MAX = { file: 100e6, entries: 10000, unpacked: 400e6, path: 180 }; // whole conversations are large
+const BINARY = /\.(png|jpe?g|gif|webp|pdf)$/;
+export const TYPES = /\.(html|css|js|json|jsonl|md|txt|csv|png|jpe?g|gif|webp|pdf)$/;
+export const isBinary = (name) => BINARY.test(name);
 const JUNK = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/; // what computers add by themselves
 
 const TABLE = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; return c >>> 0; });
 const crc32 = (data) => { let c = ~0; for (const byte of data) c = TABLE[(c ^ byte) & 255] ^ (c >>> 8); return ~c >>> 0; };
 const quote = (name) => JSON.stringify(name.length > 100 ? `${name.slice(0, 100)}…` : name);
 
+/** Where a brief and maps are in a zip with everything. What fits in a zip of one version has to fit there too, so this does not count for the length. */
+const DEEPER = /(^|\/)unmaze\/[^/]{1,50}\/(now|\d{3,8}-[^/]{1,50}|walks\/[^/]{1,50})\//;
+
 /** Why a path cannot be used, or null. Names also end up in commands and on Windows, so they are plain. */
-function wrong(path) {
+export function wrong(path) {
   if (/^([\\/]|[a-z]:)/i.test(path) || path.split(/[\\/]/).includes('..')) return 'points outside its folder';
-  if (path.length > MAX.path) return 'is too long';
+  if (path.replace(DEEPER, '$1unmaze/').length > MAX.path) return 'is too long';
   const parts = path.replace(/\/$/, '').split('/');
   if (parts.some((p) => !/^[\p{L}\p{N}_][\p{L}\p{M}\p{N} ._+,()-]*$/u.test(p) || /[. ]$/.test(p) || /^(con|prn|aux|nul|(com|lpt)[\d¹²³])(\.|$)/i.test(p))) return 'has a name that does not work on every computer. Use letters, digits, spaces and - _ .';
   return null;
 }
 
-/** files: [path, text] pairs. */
+/** files: [path, text or bytes] pairs. */
 export function writeZip(files) {
+  if (files.length > 65535) throw new Error(`these are too many files for one zip (${files.length})`);
   const now = new Date();
   const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -47,7 +53,7 @@ export function writeZip(files) {
   return Buffer.concat([...parts, central, end]);
 }
 
-/** The files in a zip, by path, as text. Throws a sentence for the user when anything is not as it should be. */
+/** The files in a zip, by path, as text, or as bytes for a picture. Throws a sentence for the user when anything is not as it should be. */
 export function readZip(zip) {
   try { return read(zip); } catch (err) {
     if (err.plain) throw err;
@@ -94,7 +100,7 @@ function read(zip) {
     // Never more than it says it is, whatever it unpacks to.
     const data = method ? inflateRawSync(raw, { maxOutputLength: Math.max(size, 1) }) : raw;
     if (data.length !== size || crc32(data) !== crc) refuse(`${quote(name)} is damaged. Ask for the zip again`);
-    files.set(name, new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data));
+    files.set(name, isBinary(name) ? Buffer.from(data) : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data));
   }
   return files;
 }
