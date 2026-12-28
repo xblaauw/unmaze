@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { readUnmaze } from './lib/parse.mjs';
 import { analyseMap, analyseBrief } from './lib/analyse.mjs';
+import { points } from './lib/findings.mjs';
 import { compareMaps, compareText } from './lib/compare.mjs';
 import { changeList, changesText } from './lib/changes.mjs';
 import { report, timeline, readEvents, sessionFiles } from './lib/report.mjs';
@@ -130,15 +131,21 @@ const commands = {
       console.log(JSON.stringify({ brief, maps: Object.fromEntries(results.map(([m, a]) => [m.name, plain(a)])) }, null, 2));
     } else {
       const tag = { error: 'ERROR', warn: 'WARN ', info: 'info ' };
-      const show = (list) => list.forEach((f) => console.log(`  ${tag[f.level]} ${f.message}`));
+      const show = (list) => {
+        for (const g of points(list).filter((x) => x.points.length)) {
+          console.log(`  ${g.title} (${g.points.length})`);
+          for (const p of g.points) {
+            console.log(`    ${tag[p.level]} ${p.line}${p.places.length ? ` (${p.places.length} places)` : ''}`);
+            for (const place of p.places) console.log(`            ${place}`);
+          }
+        }
+      };
       console.log(`brief${brief.length ? '' : ': nothing found'}`);
       show(brief);
       for (const [m, a] of results) {
         const s = a.stats;
         console.log(`\n${m.name}: ${s.pages} pages, ${s.links} links, goals ${s.goals}, ${s.clicks} clicks over all journeys, ${s.choices} choices per click`);
         show(a.findings);
-        for (const j of a.journeys.filter((x) => x.otherCount)) console.log(`  info  ${j.goal} has ${j.otherCount}${j.capped ? '+' : ''} other ways within ${j.clicks + 2} clicks`);
-        if (a.unintended.length) console.log(`  info  ${a.unintended.length} links are used by no journey: ${a.unintended.slice(0, 8).map((l) => `"${l.label}" on ${l.from}`).join(', ')}${a.unintended.length > 8 ? ', and more with --json' : ''}`);
       }
       if (!results.length) console.log('\nThere are no maps yet.');
     }
