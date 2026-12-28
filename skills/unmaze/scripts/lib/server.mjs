@@ -1,26 +1,30 @@
 // Serves an unmaze folder on localhost and writes down what the user does.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFileSync, appendFileSync, mkdirSync, existsSync, cpSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { readFileSync, appendFileSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readUnmaze } from './parse.mjs';
 import { analyseAll } from './analyse.mjs';
-import { overview, page } from './render.mjs';
+import { changed, firstMap, overview, page } from './render.mjs';
+import { appOf, walksIn } from './place.mjs';
+import { between, markWalk } from './versions.mjs';
 
 const UI = fileURLToPath(new URL('../ui/', import.meta.url));
 const MAX_BODY = 64 * 1024;
-const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look']);
-const FIELDS = ['map', 'page', 'from', 'to', 'via', 'kind', 'text', 'walk', 'goal', 'journey', 'outcome', 'approved', 'back', 'as', 'tab', 'what'];
+const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look', 'judge']);
+const FIELDS = ['map', 'page', 'from', 'to', 'via', 'kind', 'text', 'walk', 'goal', 'journey', 'outcome', 'approved', 'back', 'as', 'tab', 'what', 'change', 'verdict', 'version'];
 
 export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
   const session = new Date().toISOString().replace(/[:.]/g, '-');
-  const folder = join(dir, 'feedback', session);
+  const folder = join(walksIn(dir), session);
   const file = join(folder, 'events.jsonl');
   const record = (event) => {
     if (!existsSync(folder)) {
       // Keep what was walked with the walk: the maps will change, and the clicks mean nothing without them.
       mkdirSync(folder, { recursive: true });
-      for (const part of ['brief.html', 'maps']) if (existsSync(join(dir, part))) cpSync(join(dir, part), join(folder, part), { recursive: true });
+      markWalk(dir, folder);
     }
     appendFileSync(file, JSON.stringify({ t: new Date().toISOString(), ...event }) + '\n');
   };
@@ -61,11 +65,19 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
       if (req.method !== 'GET') return send(405, 'Not allowed', 'text/plain');
       if (pathname === '/_unmaze/unmaze.css') return send(200, readFileSync(join(UI, 'unmaze.css'), 'utf8'), 'text/css');
       if (pathname === '/_unmaze/unmaze.js') return send(200, readFileSync(join(UI, 'unmaze.js'), 'utf8'), 'text/javascript');
-      if (pathname === '/_unmaze/alive') return send(200, JSON.stringify({ session }), 'application/json');
+      if (pathname === '/_unmaze/alive') return send(200, JSON.stringify({ session, dir }), 'application/json');
 
       const unmaze = readUnmaze(dir); // read every time, so edits show on reload
       if (pathname === '/') {
-        return send(200, overview(unmaze, analyseAll(unmaze), searchParams.get('map')));
+        const since = (name) => { try { return between(dir, name, null, null, session); } catch { return null; } }; // the overview does without
+        const shown = unmaze.maps.find((x) => x.name === searchParams.get('map')) ?? firstMap(unmaze);
+        return send(200, overview(unmaze, analyseAll(unmaze), searchParams.get('map'), undefined, shown && since(shown.name)));
+      }
+      if (pathname === '/compare') {
+        const map = unmaze.maps.find((x) => x.name === searchParams.get('map')) ?? firstMap(unmaze);
+        const v = map && between(dir, map.name, searchParams.get('from'), searchParams.get('to'), session);
+        if (v?.list.length) return send(200, changed(map.name, v));
+        return send(404, '<!doctype html><title>Nothing to compare</title><p>No version has been kept yet. <a href="/">Overview</a></p>');
       }
       // Only names found on disk are served, so a path cannot leave the folder.
       const m = pathname.match(/^\/m\/([^/]+)\/([^/]+)$/);
@@ -84,7 +96,22 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
       if (err.code === 'EADDRINUSE' && port !== 0 && at < port + tries) server.listen(++at, '127.0.0.1');
       else reject(err);
     });
+    server.on('listening', () => { try { writeFileSync(runningFile(dir), JSON.stringify({ port: server.address().port, session }), { mode: 0o600 }); } catch { /* then only its port tells */ } });
     server.on('listening', () => resolve({ server, file, hasEvents: () => existsSync(file), url: `http://localhost:${server.address().port}/` }));
     server.listen(at, '127.0.0.1');
   });
+}
+
+const runningFile = (dir) => join(tmpdir(), `unmaze-walk-${createHash('sha256').update(dir).digest('hex').slice(0, 16)}.json`);
+
+/** Is somebody walking this folder now? Asks the walk that was started last, and whatever answers on the ports that walks take. */
+export async function walkRunning(dir, port = 4747, tries = 20) {
+  const ask = async (at) => { try { const r = await fetch(`http://127.0.0.1:${at}/_unmaze/alive`, { signal: AbortSignal.timeout(500) }); const x = await r.json(); return typeof x?.session === 'string' ? x : null; } catch { return null; } };
+  let last = null;
+  try { last = JSON.parse(readFileSync(runningFile(dir), 'utf8')); } catch { /* none was started here */ }
+  if (Number.isInteger(last?.port) && (await ask(last.port))?.session === last.session) return `a walk of this folder is running on port ${last.port}`;
+  const found = await Promise.all(Array.from({ length: tries }, async (_, i) => [port + i, await ask(port + i)]));
+  // An older Unmaze does not say which folder it serves, so it could be this one. But not in the layout with versions, which it does not know.
+  const hit = found.find(([, x]) => x && (x.dir === dir || (x.dir == null && !appOf(dir))));
+  return hit ? `a walk is running on port ${hit[0]}${hit[1].dir ? '' : ', and it does not say of which folder'}` : null;
 }

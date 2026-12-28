@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ const page = (title, body, head = '') => `<!doctype html><html lang="en"><head><
 
 function library() {
   const dir = fresh();
-  assert.equal(run(dir, 'init').status, 0);
+  mkdirSync(dir, { recursive: true }); // the layout of before: every command has to keep working there
   writeFileSync(join(dir, 'idea.md'), 'Tools go missing.');
   writeFileSync(join(dir, 'brief.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Brief</title>
 <meta name="unmaze:settled" content="why people things life jobs brief"></head><body><h1>Tool library</h1><p id="purpose">Tools stop going missing.</p>
@@ -303,7 +303,7 @@ test('all views show the same map, with icons only when the brief has them', asy
 test('a shared zip can be looked at without a server, and opened to go on with', async () => {
   const { readZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
   const { dir, map } = library();
-  const project = dirname(dir), zip = join(project, 'unmaze-tool-library.zip');
+  const project = dirname(dir), zip = join(project, 'unmaze-tool-library-work.zip');
   writeFileSync(join(dir, 'log.md'), 'We said: loan.');
   cpSync(map, join(dir, 'maps', 'second one'), { recursive: true });
   assert.equal(run(dir, 'quiz', 'desk').status, 0);
@@ -322,18 +322,23 @@ test('a shared zip can be looked at without a server, and opened to go on with',
     assert.doesNotMatch(html, /(?:href|src)="\/|id="hand-back"|id="unmaze-note"/, `${file} needs a server`);
     for (const [, to] of html.matchAll(/(?:href|src)="([^"#:]+)"/g)) assert.ok(files.has(posix.join(posix.dirname(file), decodeURIComponent(to))), `${file} leads to ${to}`);
   }
-  assert.match(files.get('README.txt'), /open-me\.html[\s\S]*\/unmaze unmaze-tool-library\.zip/);
+  assert.match(files.get('README.txt'), /open-me\.html[\s\S]*\/unmaze unmaze-tool-library-work\.zip/);
 
   const there = fresh();
   const opened = run(there, 'open', zip);
   assert.equal(opened.status, 0, opened.stderr);
   assert.match(opened.stdout, /Step 5:/);
   const sources = (d) => readdirSync(d, { recursive: true }).map(String).filter((f) => /\.(html|md)$/.test(f)).sort();
-  assert.deepEqual(sources(there), sources(dir));
-  for (const f of sources(dir)) assert.equal(readFileSync(join(there, f), 'utf8'), readFileSync(join(dir, f), 'utf8'), f);
-  writeFileSync(join(there, 'log.md'), 'mine');
-  assert.match(run(there, 'open', zip).stderr, /already holds work/);
-  assert.equal(readFileSync(join(there, 'log.md'), 'utf8'), 'mine');
+  const now = join(there, 'tool-library', 'now');
+  assert.deepEqual(sources(now), sources(dir));
+  for (const f of sources(dir)) assert.equal(readFileSync(join(now, f), 'utf8'), readFileSync(join(dir, f), 'utf8'), f);
+  assert.match(run(there, 'versions').stdout, /^001 As shared on /);
+  assert.match(files.get('open-me.html'), /img-src data:;[\s\S]*<link rel="icon" href="data:,">/, 'no browser asks for a favicon.ico');
+  // Without ids nobody can say that it is the same app, so it never goes into a folder that is there.
+  writeFileSync(join(now, 'log.md'), 'mine');
+  const twice = run(there, 'open', zip);
+  assert.match(twice.stdout, /in the folder tool-library, so this one is in tool-library-2\. This zip is of an older kind[\s\S]*--app tool-library-2 to every command/);
+  assert.equal(readFileSync(join(now, 'log.md'), 'utf8'), 'mine');
 
   assert.equal(run(dir, 'share', join(project, 'bare.zip'), '--without', 'idea,log').status, 0);
   assert.deepEqual([...readZip(readFileSync(join(project, 'bare.zip'))).keys()].filter((f) => f.endsWith('.md')), []);
@@ -356,15 +361,16 @@ test('a zip with anything strange in it is refused, and nothing is written', asy
   refused(writeZip([...good, ['unmaze/CLAUDE.md', 'x']]), /does not belong/);
   refused(writeZip([...good, ['unmaze/BRIEF.html', 'x']]), /twice/);
   refused(writeZip([['unmaze/brief.html', 'x']]), /not made with/);
-  refused(writeZip([['unmaze.json', '{"format":2,"skill":"unmaze"}'], good[1]]), /newer Unmaze/);
-  refused(writeZip([...good, ...Array.from({ length: 5001 }, (_, i) => [`unmaze/maps/a/p${i}.html`, ''])]), /too many files/);
+  refused(writeZip([['unmaze.json', '{"format":3,"skill":"unmaze"}'], good[1]]), /newer Unmaze/);
+  refused(writeZip([...good, ...Array.from({ length: 10001 }, (_, i) => [`unmaze/maps/a/p${i}.html`, ''])]), /too many files/);
+  refused(writeZip([['report.docx', 'x'], ['run.sh', 'x']]), /not made with: unmaze share/);
   refused(Buffer.from('not a zip'), /not a zip/);
 
   // The last entry of the list, changed by hand.
   const change = (how) => { const zip = writeZip(good); how(zip, zip.lastIndexOf('PK\x01\x02', undefined, 'latin1')); return zip; };
   refused(change((zip, at) => zip.writeUInt32LE((0o120777 << 16) >>> 0, at + 38)), /link to another place/);
   refused(change((zip, at) => zip.writeUInt32LE(1, at + 16)), /damaged/);
-  refused(change((zip, at) => zip.writeUInt32LE(200e6, at + 24)), /too large when unpacked/);
+  refused(change((zip, at) => zip.writeUInt32LE(500e6, at + 24)), /too large when unpacked/);
   refused(change((zip, at) => zip.writeUInt32LE(3, at + 24)), /damaged/); // unpacks to more than it says
   refused(change((zip, at) => zip.writeUInt16LE(1, at + 8)), /password/);
   refused(writeZip(good).subarray(0, -30), /not a zip/);
@@ -379,6 +385,133 @@ test('a zip with anything strange in it is refused, and nothing is written', asy
   const dir = fresh();
   writeFileSync(join(dirname(dir), 'again.zip'), again);
   assert.equal(run(dir, 'open', join(dirname(dir), 'again.zip')).status, 0);
+});
+
+/** Runs the tool with a home of its own, so that no real conversation is ever read. */
+const runAt = (home, dir, ...args) => spawnSync(process.execPath, [tool, ...args, '--dir', dir], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: home } });
+const lines = (...rows) => rows.map((r) => `${JSON.stringify(r)}\n`).join('');
+
+test('a zip of the kind result is only to look at, whatever it is called', async () => {
+  const { readZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
+  const { dir } = library(), project = dirname(dir);
+  writeFileSync(join(dir, 'log.md'), 'We said: loan.');
+  const out = run(dir, 'share', '--kind', 'result'), zip = join(project, 'unmaze-tool-library-result.zip');
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /Tell the user/);
+  const files = readZip(readFileSync(zip));
+  assert.deepEqual([...files.keys()].filter((f) => !/^(open-me\.html|README\.txt|files\/.+)$/.test(f)), []);
+  for (const [f, text] of files) if (!/\.(js|css)$/.test(f)) assert.doesNotMatch(text, /\/unmaze |Going on with it|GO ON WITH IT/, f);
+  const there = fresh(), renamed = join(project, 'from Ann (1).zip');
+  cpSync(zip, renamed);
+  const opened = run(there, 'open', renamed);
+  assert.equal(opened.status, 2);
+  assert.match(opened.stderr, /only to look at[\s\S]*ask who sent it/);
+  assert.ok(!existsSync(there));
+  assert.equal(run(dir, 'share').status, 0);
+  cpSync(join(project, 'unmaze-tool-library-work.zip'), join(project, 'unmaze-tool-library-result (1).zip'));
+  assert.equal(run(there, 'open', join(project, 'unmaze-tool-library-result (1).zip')).status, 0, 'what is inside counts, not the name');
+  assert.match(run(dir, 'share', '--kind', 'all').stderr, /--kind is result, work, everything/);
+  assert.match(run(dir, 'share', '--kind', 'result', '--without', 'log').stderr, /only goes with/);
+  assert.match(run(dir, 'share', '--talks', dir).stderr, /only goes with/);
+});
+
+test('a zip says who made it, when that was given', async () => {
+  const { readZip, writeZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
+  const { dir } = library(), project = dirname(dir), name = 'Zoë <b>de\nWit</b>';
+  assert.equal(run(dir, 'share', '--author', name).status, 0);
+  const zip = join(project, 'unmaze-tool-library-work-zoe-b-de-wit-b.zip'), files = readZip(readFileSync(zip));
+  assert.match(files.get('README.txt'), /Made by Zoë <b>de Wit<\/b>, \d{1,2} [A-Z][a-z]+ \d{4}\n/);
+  assert.match(files.get('open-me.html'), /Made by Zoë &lt;b&gt;de Wit&lt;\/b&gt;, /);
+  assert.equal(JSON.parse(files.get('unmaze.json')).author, 'Zoë <b>de Wit</b>');
+  assert.match(run(fresh(), 'open', zip).stdout, /^From "Zoë <b>de Wit<\/b>", shared on/);
+  const from = (author) => { writeFileSync(zip, writeZip([['unmaze.json', JSON.stringify({ format: 1, skill: 'unmaze', author })], ['unmaze/brief.html', '<h1>x</h1>']])); return run(fresh(), 'open', zip); };
+  assert.match(from(`Kim\n\u001b[2J\u202e${'x'.repeat(500)}`).stdout, /^From "Kim \[2J x{52}": /);
+  assert.match(from({ a: 1 }).stdout, /^From somebody who gave no name/);
+  assert.equal(run(dir, 'share').status, 0);
+  const bare = readZip(readFileSync(join(project, 'unmaze-tool-library-work.zip')));
+  assert.doesNotMatch(bare.get('README.txt') + bare.get('open-me.html') + bare.get('unmaze.json'), /Made by|author/);
+});
+
+test('a zip of the kind everything holds the whole folder and the conversations, and opens again', async () => {
+  const { readZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
+  const { dir } = library(), project = dirname(dir), home = join(project, 'home'), zip = join(project, 'all.zip');
+  mkdirSync(join(dir, 'feedback', 'x'), { recursive: true });
+  writeFileSync(join(dir, 'feedback', 'x', 'events.jsonl'), '');
+  writeFileSync(join(dir, 'photo.png'), Buffer.from([137, 80, 0, 255, 254]));
+  for (const f of ['CLAUDE.md', 'run.sh']) writeFileSync(join(dir, f), 'x');
+  writeFileSync(join(dir, 'author.txt'), 'Ann');
+  assert.equal(run(dir, 'quiz', 'desk').status, 0);
+  assert.match(runAt(home, dir, 'share', join(project, 'none.zip'), '--kind', 'everything').stdout, /NO CONVERSATIONS were found, so this is not complete/);
+
+  const kept = join(home, 'projects', project.replace(/[^A-Za-z0-9]/g, '-'));
+  mkdirSync(join(kept, 'one', 'subagents'), { recursive: true });
+  const say = (content, more) => ({ type: 'user', cwd: project, timestamp: '2026-01-02T03:04:05Z', message: { role: 'user', content }, ...more });
+  const talk = lines(say('Draw unmaze/maps for the loans'), { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'I will.' }, { type: 'tool_use', name: 'Bash', input: { command: 'ls' } }] } }, say([{ type: 'tool_result', content: 'brief.html' }]), say('Agent 7 is done', { origin: { kind: 'task-notification' } }));
+  writeFileSync(join(kept, 'one.jsonl'), `${talk}{"type":"user","mess`); // still being written
+  writeFileSync(join(kept, 'one', 'subagents', 'agent-a.jsonl'), lines(say('Find the way')));
+  writeFileSync(join(kept, 'two.jsonl'), lines(say('Something else')));
+  writeFileSync(join(kept, 'three.jsonl'), lines(say('Also unmaze/maps', { cwd: join(project, 'elsewhere') })));
+  const given = join(project, 'other agent');
+  mkdirSync(given);
+  writeFileSync(join(given, 'chat.json'), JSON.stringify([{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Good day' }]));
+  writeFileSync(join(project, 'codex.jsonl'), lines({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'From Codex' }] } }));
+
+  const out = runAt(home, dir, 'share', zip, '--kind', 'everything', '--talks', given, '--talks', join(project, 'codex.jsonl'));
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /Conversations: 3, and 1 with agents/);
+  assert.match(out.stdout, /1 conversation of this project that did not touch/);
+  assert.match(out.stdout, /because of its name or type: CLAUDE\.md, run\.sh/);
+  assert.equal(out.stdout.match(/This holds everything we discussed about this unmaze\./g).length, 1);
+  const files = readZip(readFileSync(zip));
+  assert.match(files.get('README.txt'), /This holds everything we discussed about this unmaze\. Be careful who you share it with/);
+  assert.match(files.get('open-me.html'), /href="talks\/index\.html"/);
+  assert.equal(files.get('unmaze/talks/claude-code/one.jsonl'), talk, 'without the half line');
+  const read = files.get('talks/claude-code/one.jsonl.html');
+  assert.match(read, /User[\s\S]*Draw unmaze\/maps[\s\S]*Agent[\s\S]*I will\.[\s\S]*Bash[\s\S]*ls[\s\S]*Program[\s\S]*Agent 7 is done/);
+  assert.match(files.get('talks/claude-code/one/subagents/agent-a.jsonl.html'), /The agent that gave the task/);
+  assert.match(files.get('talks/given/codex.jsonl.html'), /From Codex/);
+  for (const [file, html] of files) if (file.startsWith('talks/')) for (const [, to] of html.matchAll(/href="([^"]+)"/g)) assert.ok(files.has(posix.join(posix.dirname(file), decodeURIComponent(to))), `${file} leads to ${to}`);
+
+  const there = fresh(), opened = run(there, 'open', zip);
+  assert.equal(opened.status, 0, opened.stderr);
+  assert.match(opened.stdout, /Do not read whole conversations/);
+  const app = join(there, 'tool-library');
+  for (const [f, was] of [['now/photo.png', 'photo.png'], ['walks/x/events.jsonl', 'feedback/x/events.jsonl']]) assert.deepEqual(readFileSync(join(app, f)), readFileSync(join(dir, was)), f);
+  assert.equal(readdirSync(join(app, 'rehearsals')).length, 1);
+  assert.equal(readFileSync(join(app, 'talks/claude-code/one.jsonl'), 'utf8'), talk);
+  assert.equal(readFileSync(join(app, 'talks/claude-code/one.jsonl.html'), 'utf8'), read);
+  assert.ok(!readdirSync(there, { recursive: true }).some((f) => /CLAUDE\.md$|author\.txt$/.test(f)));
+
+  // Shared on by who received it, the conversations go along.
+  assert.match(runAt(join(project, 'nobody'), there, 'share', join(project, 'on.zip'), '--kind', 'everything').stdout, /Conversations: 3, and 1 with/);
+});
+
+test('a hostile conversation runs nothing, and a hostile zip with everything is refused', async () => {
+  const { readZip, writeZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
+  const { dir } = library(), project = dirname(dir), bad = '</p><script>alert(1)</script><img src=x onerror=alert(1)>"\'';
+  const talks = join(project, 'talks'), zip = join(project, 'x.zip');
+  mkdirSync(talks);
+  writeFileSync(join(talks, 'a.jsonl'), `null\n7\nnot json\n${lines({ type: 'ai-title', aiTitle: bad }, { type: 'user', timestamp: bad, message: { role: 'user', content: bad } },
+    { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: bad, input: { command: bad } }, { type: 'thinking', thinking: bad }, null, 5] } }, { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: [{ type: 'text', text: bad }] }] } })}`);
+  writeFileSync(join(talks, 'b.jsonl'), lines({ type: 'user', message: { role: 'user', content: [{ type: 'tool_use', name: { toString: 1 } }] } }));
+  writeFileSync(join(talks, 'c.md'), bad);
+  assert.equal(runAt(project, dir, 'share', zip, '--kind', 'everything', '--talks', talks).status, 0);
+  const pages = [...readZip(readFileSync(zip))].filter(([f]) => f.startsWith('talks/'));
+  assert.equal(pages.length, 3);
+  for (const [f, html] of pages) {
+    assert.doesNotMatch(html, /<script|<img/i, f);
+    assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src/);
+  }
+  const good = [['unmaze.json', '{"format":2,"skill":"unmaze","kind":"everything"}'], ['unmaze/brief.html', '<h1>Tool library</h1>'], ['talks/a.jsonl.html', '<script>alert(1)</script>'], ['unmaze/talks/a.jsonl', lines({ role: 'user', content: bad })]];
+  const open = (more) => { const to = fresh(); writeFileSync(zip, writeZip([...good, ...more])); return [to, run(to, 'open', zip)]; };
+  for (const [f, text] of [['CLAUDE.md', 'x'], ['feedback/x/AGENTS.md', 'x'], ['talks/skill.md', 'x'], ['a.js', 'x'], ['talks/a.jsonl.html', '<script>'], ['talks/a.jsonl.html/b.txt', 'x'], ['notes.md/a.md', 'x'], ['rehearsals/q1.json', 'null'], ['.claude/settings.json', '{}'], ['../a.md', 'x']]) {
+    const [to, out] = open([[`unmaze/${f}`, text]]);
+    assert.equal(out.status, 2, `${f}: ${out.stdout}`);
+    assert.ok(!existsSync(to), 'nothing is written');
+  }
+  const [to, out] = open([]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(readFileSync(join(to, 'tool-library', 'talks', 'a.jsonl.html'), 'utf8'), /<script/, 'the page is made here, not taken from the zip');
 });
 
 test('a map cannot run anything in the browser of who looks at it', async () => {
@@ -432,4 +565,466 @@ test('walk serves the map to this computer only', async (t) => {
   assert.equal((await fetch(`${url}m/desk/${encodeURIComponent('../../brief.html')}`)).status, 404);
   const foreign = await fetch(`${url}_unmaze/event`, { method: 'POST', headers: { origin: 'https://example.com' }, body: '{"type":"note"}' });
   assert.equal(foreign.status, 403);
+});
+
+/** The library in the layout with versions, with one version for each of two decisions, and work that was not kept. */
+function decided() {
+  const old = library(), root = old.dir;
+  writeFileSync(join(old.map, 'help.html'), page('Help', '<p>How it works.</p><a href="index.html">Home</a>'));
+  const first = run(root, 'upgrade', 'Tool library', '--title', 'The brief', '--port', '47900');
+  assert.equal(first.status, 0, first.stderr);
+  const app = join(root, 'tool-library'), dir = join(app, 'now'), map = join(dir, 'maps', 'desk');
+  const kept = (title) => { const out = run(root, 'keep', title); assert.equal(out.status, 0, out.stderr); return out.stdout; };
+  const about = (folder) => JSON.parse(readFileSync(join(app, folder, 'unmaze.json'), 'utf8'));
+  writeFileSync(join(root, 'author.txt'), 'Kim\n');
+  edit(join(dir, 'brief.html'), ['</dd></dl>\n<ol', '</dd><dt id="reminder" data-of="loan">Reminder</dt><dd>Says that a loan is late.</dd></dl>\n<ol']);
+  writeFileSync(join(map, 'reminder.html'), page('Reminder', '<p>One reminder.</p><a href="loan.html">Loan of this reminder</a>', '<meta name="unmaze:item" content="reminder">'));
+  edit(join(map, 'loan.html'), ['</ul></body>', '<li><a href="reminder.html">Reminder of this loan</a></li></ul></body>']);
+  kept('Reminder is an agreed word');
+  edit(join(map, 'loan-back.html'), ['<h1>Loan returned', '<h1>Loan is over']);
+  rmSync(join(map, 'help.html'));
+  kept('Één einde: "Loan is over"?');
+  edit(join(map, 'loan.html'), ['Who has it', 'Who has it, and since when']);
+  return { root, app, dir, map, about, first: first.stdout };
+}
+
+test('a version is kept for each decision, complete, with ids that do not depend on names', () => {
+  const { root, app, dir, about, first } = decided();
+  assert.match(first, /no author[\s\S]*author\.txt/, 'it says so when it does not know who');
+  const folders = readdirSync(app).filter((f) => /^\d/.test(f)).sort();
+  assert.deepEqual(folders, ['001-the-brief', '002-reminder-is-an-agreed-word', '003-een-einde-loan-is-over']);
+  const [a, b, c] = folders.map(about);
+  assert.deepEqual([a.author, b.author, c.title], [null, 'Kim', 'Één einde: "Loan is over"?']);
+  assert.equal(new Set([a.id, b.id, c.id]).size, 3);
+  assert.deepEqual([a.from, b.from, c.from], [null, a.id, b.id]);
+  assert.ok(a.app && a.app === b.app && a.app === c.app);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'goes-on-from.json'), 'utf8')), { app: a.app, from: c.id });
+  for (const f of ['open-me.html', 'README.txt', 'files/unmaze.js', 'unmaze/brief.html', 'unmaze/idea.md', 'unmaze/maps/desk/index.html']) assert.ok(existsSync(join(app, folders[1], f)), f);
+  assert.ok(existsSync(join(app, folders[1], 'unmaze', 'maps', 'desk', 'help.html')), 'a version stays as it was');
+  assert.match(run(root, 'next').stdout, /changed since version 003/);
+  assert.match(run(root, 'keep', 'Since when').stdout, /Kept as 004 Since when, by Kim/);
+  writeFileSync(join(dir, 'log.md'), 'We talked.');
+  assert.match(run(root, 'keep', 'Nothing').stdout, /Nothing changed/);
+  assert.equal(readdirSync(app).filter((f) => /^\d/.test(f)).length, 4);
+});
+
+test('what changed is told decision by decision, and only the same id is a rename', () => {
+  const { root } = decided();
+  const read = (...args) => { const r = run(root, 'changes', 'desk', '--json', ...args); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout).groups.map((g) => [g.heading, g.title, g.parts.map((d) => `${d.kind} ${d.id}`).sort()]); };
+  const all = read('--from', '1');
+  assert.deepEqual(all, [
+    [null, 'Reminder is an agreed word', ['new belongs reminder > loan', 'new link loan.html > reminder.html', 'new link reminder.html > loan.html', 'new page reminder.html', 'new word reminder']],
+    [null, 'Één einde: "Loan is over"?', ['changed page loan-back.html', 'gone link help.html > index.html', 'gone page help.html']],
+    ['Not kept as a decision yet', 'Only the text on a page', ['changed text loan.html']],
+  ]);
+  assert.deepEqual(read('--from', '1', '--to', '2'), all.slice(0, 1));
+  assert.match(run(root, 'changes', 'desk', '--from', '1').stdout, /^002 Reminder is an agreed word, Kim, \d+ \w+ \(1 word, 1 relation, 1 page, 2 links\)$/m);
+  assert.match(run(root, 'changes', 'desk', '--from', '3', '--to', '2').stderr, /older/);
+  assert.match(run(root, 'changes', 'desk', '--from', '9').stderr, /no version "9"/);
+});
+
+test('all versions are laid out as one drawing, and answers come back in the report', async () => {
+  const { between } = await import('../skills/unmaze/scripts/lib/versions.mjs');
+  const { changed } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { root, app, dir } = decided();
+  const html = changed('desk', between(dir, 'desk', '1'));
+  const network = html.split('id="view-network"')[1].split('role="tabpanel"')[0];
+  for (const id of ['help.html', 'reminder.html']) assert.equal(network.split(`class="node" data-page="${id}"`).length, 2, `${id} has one place`);
+  assert.match(network, /<g data-in="2 3">.*?Loan is over.*?<\/g><g data-in="0 1">.*?Loan returned/);
+  assert.match(html, /002 Reminder is an agreed word<\/strong> <span>Kim, \d+ \w+<\/span>/);
+  const { compare } = JSON.parse(html.match(/window\.UNMAZE=(.*?)<\/script>/)[1]);
+  assert.deepEqual(compare.in.page, { 'reminder.html': [1, 2, 3], 'help.html': [0, 1] });
+  assert.equal(compare.changes[0].view, 'words');
+  const said = (verdict, text) => JSON.stringify({ t: '2026-05-04T10:00:00.000Z', type: 'judge', map: 'desk', version: '002-reminder-is-an-agreed-word', change: 'Reminder is an agreed word', verdict, text });
+  const walk = join(app, 'walks', '2026-05-04T10-00-00-000Z');
+  mkdirSync(walk, { recursive: true });
+  writeFileSync(join(walk, 'walk.json'), JSON.stringify({ author: 'Kim', version: 2, folder: '002-reminder-is-an-agreed-word', now: false }));
+  writeFileSync(join(walk, 'events.jsonl'), `${said('yes', '')}\n${said('no', 'Call it a nudge')}\n`);
+  const report = run(root, 'report').stdout;
+  assert.match(report, /Walked by Kim\.[\s\S]*- NO: Reminder is an agreed word .*\n  > Call it a nudge/);
+  assert.doesNotMatch(report, /- YES/, 'the last answer counts');
+  assert.equal(between(dir, 'desk').from.n, 2, 'it starts from the version last walked');
+  const { markWalk } = await import('../skills/unmaze/scripts/lib/versions.mjs');
+  const mark = (id) => { const to = join(app, 'walks', id); mkdirSync(to); markWalk(dir, to); return JSON.parse(readFileSync(join(to, 'walk.json'), 'utf8')); };
+  const base = JSON.parse(readFileSync(join(app, '003-een-einde-loan-is-over', 'unmaze.json'), 'utf8'));
+  assert.deepEqual(mark('a'), { author: 'Kim', version: 3, id: base.id, folder: '003-een-einde-loan-is-over', now: true });
+});
+
+/** The tool, walking a folder until it is told to stop. */
+async function walking(t, root) {
+  const child = spawn(process.execPath, [tool, 'walk', '--no-open', '--port', '0', '--dir', root]), ended = new Promise((r) => child.on('exit', r));
+  t.after(() => child.kill());
+  await new Promise((resolve, reject) => { child.stdout.on('data', (d) => /http:/.test(d) && resolve()); child.on('exit', reject); });
+  return () => { child.kill(); return ended; };
+}
+const files = (d) => readdirSync(d, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath ?? f.path, f.name)).sort().map((f) => [f, readFileSync(f, 'utf8')]);
+const upgrade = (root, ...args) => run(root, 'upgrade', ...args, '--port', '47900');
+
+test('a folder of before is moved whole into one version, and several apps are told apart', async (t) => {
+  const { dir: root, map } = library();
+  assert.match(run(root, 'next').stdout, /unmaze upgrade --title/);
+  for (const args of [['keep', 'x'], ['versions'], ['changes', 'desk']]) assert.match(run(root, ...args).stderr, /unmaze upgrade/);
+  const walk = join(root, 'feedback', '2026-05-05T09-00-00-000Z');
+  mkdirSync(walk, { recursive: true });
+  for (const part of ['brief.html', 'maps']) cpSync(join(root, part), join(walk, part), { recursive: true });
+  writeFileSync(join(walk, 'events.jsonl'), '{"t":"2026-05-05T09:30:00.000Z","type":"hand-back","map":"desk"}\n');
+  assert.equal(run(root, 'quiz', 'desk').status, 0);
+  edit(join(map, 'loan-back.html'), ['<h1>Loan returned', '<h1>Loan is over']);
+  writeFileSync(join(root, 'notes.txt'), 'mine');
+  writeFileSync(join(root, 'author.txt'), 'Kim');
+  const before = files(root);
+
+  const stop = await walking(t, root);
+  assert.match(upgrade(root).stderr, /walk of this folder is running/);
+  assert.deepEqual(files(root), before, 'nothing was moved');
+  await stop();
+
+  // A name that a version cannot hold is said before anything is moved.
+  writeFileSync(join(map, "what's-new.html"), page('New', ''));
+  assert.match(upgrade(root).stderr, /what's-new\.html" has a name that does not work on every computer.*Nothing was moved/);
+  renameSync(join(map, "what's-new.html"), join(dirname(root), 'new.html'));
+  assert.deepEqual(files(root), before);
+
+  const out = upgrade(root);
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /Kept as 001 Everything so far/);
+  const app = join(root, 'tool-library'), after = files(root).map(([, x]) => x);
+  for (const [f, content] of before) { const at = after.indexOf(content); assert.ok(at >= 0, `${f} is still there`); after.splice(at, 1); }
+  assert.deepEqual(readdirSync(app).sort(), ['001-everything-so-far', 'now', 'rehearsals', 'walks']);
+  assert.deepEqual(readdirSync(join(app, 'walks', '2026-05-05T09-00-00-000Z')).sort(), ['brief.html', 'events.jsonl', 'maps'], 'a walk stays the record it was');
+  assert.deepEqual(readdirSync(join(app, 'now')).sort(), ['brief.html', 'goes-on-from.json', 'idea.md', 'maps', 'notes.txt']);
+  assert.match(run(root, 'versions').stdout, /^001 Everything so far, Kim, [^\n]*\n$/);
+  assert.equal(run(root, 'check').status, 0, 'with one app no name is needed');
+  assert.match(run(root, 'report').stdout, /Handed back/);
+  assert.match(upgrade(root).stderr, /layout with versions already/);
+
+  assert.equal(run(root, 'init', 'Other').status, 0);
+  assert.match(run(root, 'check').stderr, /several apps here.*--app other, or --app tool-library/);
+  assert.equal(run(root, 'check', '--app', 'tool-library').status, 0);
+  assert.match(run(root, 'check', '--app', 'nope').stderr, /no app "nope"/);
+});
+
+test('an upgrade that is stopped halfway goes on, and one that fails can be tried again', () => {
+  const { dir: root } = library(), app = join(root, 'tool-library'), moving = join(app, 'now-is-being-moved'), away = join(dirname(root), 'away');
+  mkdirSync(join(root, 'feedback', 'x'), { recursive: true });
+  writeFileSync(join(root, 'feedback', 'x', 'events.jsonl'), '');
+  // Something is in the way of the last thing to move.
+  mkdirSync(moving, { recursive: true });
+  mkdirSync(join(app, 'walks'));
+  const before = files(root);
+  assert.match(upgrade(root).stderr, /walks exists already\. Everything is back where it was/);
+  assert.deepEqual(files(root), before);
+  assert.equal(run(root, 'check').status, 0, 'the old folder goes on working');
+  renameSync(join(app, 'walks'), away);
+  // Stopped after the first things were moved.
+  for (const f of ['brief.html', 'idea.md']) renameSync(join(root, f), join(moving, f));
+  assert.match(run(root, 'next').stderr, /stopped halfway[\s\S]*unmaze upgrade/);
+  const out = upgrade(root, 'Another name', '--title', 'The desk');
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(readdirSync(root), ['tool-library']);
+  assert.deepEqual(readdirSync(app).sort(), ['001-the-desk', 'now', 'walks']);
+  assert.match(run(root, 'keep', 'x').stdout, /Nothing changed/);
+  // Stopped while the version was written: that folder does not count, and the work can still be kept.
+  renameSync(join(app, '001-the-desk', 'unmaze.json'), join(dirname(root), 'unmaze.json'));
+  assert.match(run(root, 'next').stdout, /No version has been kept yet/);
+  assert.match(run(root, 'keep', 'The desk').stdout, /Kept as 002 The desk/);
+});
+
+/** Kim has four versions of the library, and nothing that was not kept. Sam has nothing yet. */
+function twoPeople() {
+  const kim = decided(), sam = { root: fresh() };
+  assert.equal(run(kim.root, 'keep', 'Since when').status, 0);
+  mkdirSync(sam.root, { recursive: true });
+  writeFileSync(join(sam.root, 'author.txt'), 'Sam');
+  Object.assign(sam, { app: join(sam.root, 'tool-library'), dir: join(sam.root, 'tool-library', 'now'), map: join(sam.root, 'tool-library', 'now', 'maps', 'desk') });
+  let n = 0;
+  const share = (who, ...args) => { const file = join(dirname(who.root), `zip ${++n}.zip`), out = run(who.root, 'share', file, ...args); assert.equal(out.status, 0, out.stderr); return file; };
+  const open = (who, file) => { const out = run(who.root, 'open', file, '--port', '47900'); assert.equal(out.status, 0, out.stderr); return out.stdout; };
+  const versions = (who) => readdirSync(who.app).filter((f) => /^\d/.test(f)).sort();
+  const about = (who, folder) => JSON.parse(readFileSync(join(who.app, folder, 'unmaze.json'), 'utf8'));
+  const from = (who) => JSON.parse(readFileSync(join(who.dir, 'goes-on-from.json'), 'utf8')).from;
+  const all = files;
+  const decide = (who, text, title) => { edit(join(who.map, 'loan.html'), ['<p>', `<p>${text} `]); const out = run(who.root, 'keep', title); assert.equal(out.status, 0, out.stderr); return out.stdout; };
+  return { kim, sam, share, open, versions, about, from, all, decide };
+}
+
+test('opening 1 and 2: a new app gets its own folder, and the same version changes nothing', () => {
+  const { kim, sam, share, open, versions, about, from, all } = twoPeople();
+  const zip = share(kim, '--version', '3'), out = open(sam, zip);
+  assert.match(out, /^From "Kim", shared on [\d-]+: version 003 Één einde: "Loan is over"\?\.\nThis app was not here yet/);
+  assert.deepEqual(versions(sam), ['003-een-einde-loan-is-over']);
+  const [theirs, mine] = [about(kim, versions(kim)[2]), about(sam, versions(sam)[0])];
+  for (const k of ['app', 'id', 'from', 'after', 'title', 'author', 'kept', 'number']) assert.deepEqual(mine[k], theirs[k], k);
+  assert.equal(from(sam), theirs.id);
+  assert.equal(readFileSync(join(sam.map, 'loan-back.html'), 'utf8'), readFileSync(join(kim.app, versions(kim)[2], 'unmaze', 'maps', 'desk', 'loan-back.html'), 'utf8'));
+  assert.doesNotMatch(run(sam.root, 'next').stdout, /changed since/);
+  const before = all(sam.root);
+  assert.match(open(sam, zip), /is here already[\s\S]*Nothing was changed/);
+  writeFileSync(join(sam.dir, 'log.md'), 'mine');
+  open(sam, zip);
+  assert.deepEqual(all(sam.root).filter(([f]) => !f.endsWith('log.md')), before);
+});
+
+test('opening 3: 003 and then 004, when nothing was done in between, goes on by itself', () => {
+  const { kim, sam, share, open, versions, about, from, decide } = twoPeople();
+  open(sam, share(kim, '--version', '1'));
+  assert.ok(existsSync(join(sam.map, 'help.html')));
+  writeFileSync(join(sam.dir, 'log.md'), 'I looked at it.');
+  writeFileSync(join(kim.dir, 'log.md'), 'We talked.');
+  decide(kim, 'Always.', 'Always');
+  const out = open(sam, share(kim, '--version', '3'));
+  assert.match(out, /goes on from version 001 The brief, which is here, and nothing was changed here since/);
+  assert.match(out, /1 version in between is not in this zip/);
+  assert.match(out, /desk: 003 Één einde.*, and the versions before it that are not here: New words \(1 word/);
+  assert.deepEqual(versions(sam), ['001-the-brief', '003-een-einde-loan-is-over']);
+  assert.equal(from(sam), about(kim, versions(kim)[2]).id);
+  assert.ok(!existsSync(join(sam.map, 'help.html')), 'a page that is gone is gone here too');
+  assert.ok(existsSync(join(sam.dir, 'gone', '001-the-brief', 'maps', 'desk', 'help.html')), 'and nothing is deleted');
+  assert.match(open(sam, share(kim)), /log\.md in now\/ holds own notes[\s\S]*desk: 005 Always, and the versions before it that are not here: Only the text on a page \(text on 1 page\)/);
+  assert.equal(readFileSync(join(sam.dir, 'log.md'), 'utf8'), 'I looked at it.', 'own notes stay');
+  assert.equal(run(sam.root, 'keep', 'Nothing').stdout.slice(0, 15), 'Nothing changed');
+  // A whole map that comes and goes.
+  const second = join(kim.dir, 'maps', 'second');
+  cpSync(kim.map, second, { recursive: true });
+  decide(kim, 'Twice.', 'A second map');
+  open(sam, share(kim));
+  assert.ok(existsSync(join(sam.dir, 'maps', 'second', 'index.html')));
+  renameSync(second, join(dirname(kim.root), 'second'));
+  assert.equal(run(kim.root, 'keep', 'One map').status, 0);
+  open(sam, share(kim));
+  assert.deepEqual(readdirSync(join(sam.dir, 'maps')), ['desk']);
+  assert.ok(existsSync(join(sam.dir, 'gone', '006-a-second-map', 'maps', 'second', 'index.html')));
+});
+
+test('opening 4: own work stays as it is, and what came in lies beside it', () => {
+  const { kim, sam, share, open, versions, about, from, all, decide } = twoPeople();
+  open(sam, share(kim, '--version', '3'));
+  // Work that was not kept.
+  edit(join(sam.map, 'loans.html'), ['Every loan.', 'All that is out.']);
+  let before = all(sam.dir);
+  const zip = share(kim), out = open(sam, zip);
+  assert.match(out, /work of its own: work in now\/ that is not kept yet[\s\S]*Placed beside it: 004 Since when \(from Kim\)[\s\S]*both went on from version 003[\s\S]*Never merge or choose/);
+  assert.match(out, /changes <map> --from 003 --to 004\n.*changes <map> --from 003 --to now/);
+  assert.deepEqual(all(sam.dir), before);
+  // Own versions. Now the number of Kim is taken.
+  assert.match(run(sam.root, 'keep', 'All that is out').stdout, /Kept as 005 All that is out, by Sam/);
+  assert.equal(about(sam, '005-all-that-is-out').from, about(kim, versions(kim)[2]).id, 'it does not go on from what lies beside it');
+  decide(kim, 'Always.', 'Always');
+  before = all(sam.dir);
+  assert.match(open(sam, share(kim)), /version 005 Always\. That number was taken here, so here it is 006\.\n.*work of its own: 005 All that is out\.[\s\S]*Placed beside it: 006 Always \(from Kim\)[\s\S]*went on from version 003/);
+  assert.deepEqual(all(sam.dir), before);
+  assert.deepEqual(versions(sam), ['003-een-einde-loan-is-over', '004-since-when-from-kim', '005-all-that-is-out', '006-always-from-kim']);
+  const { title, author, id } = about(sam, '006-always-from-kim');
+  assert.deepEqual([title, author, id], ['Always', 'Kim', about(kim, '005-always').id]);
+  assert.match(run(sam.root, 'versions').stdout, /005 All that is out, Sam, .*The work in now\/ goes on from this one\n006 Always \(from Kim\), Kim/);
+  // What Kim decided is told by itself, without the work of Sam in between.
+  const titles = (...args) => JSON.parse(run(sam.root, 'changes', 'desk', '--json', ...args).stdout).groups.map((g) => g.heading ?? g.title);
+  assert.deepEqual(titles('--from', '3', '--to', '6'), ['Since when', 'Always']);
+  assert.deepEqual(titles('--from', '3'), ['All that is out']);
+  assert.deepEqual(titles('--from', '5', '--to', '6'), ['006 Always (from Kim), next to 005 All that is out']);
+
+  // Sam sends the work back. Kim went on, so there it lies beside as well, with the name of Sam.
+  assert.match(open(kim, share(sam)), /^From "Sam"[\s\S]*work of its own: 004 Since when, 005 Always\.[\s\S]*Placed beside it: 006 All that is out \(from Sam\)/);
+  // What only passes through keeps the name of its maker.
+  const on = share(sam, '--version', '6', '--author', 'Sam');
+  assert.match(open({ root: fresh() }, on), /^From "Kim".*version 006 Always\./);
+});
+
+test('opening 5: everything of a known app follows the same rules, and adds what is not here yet', () => {
+  const { kim, sam, share, open, versions, from, about, all, decide } = twoPeople();
+  const walk = (who, id, author, version) => { const to = join(who.app, 'walks', id); mkdirSync(to, { recursive: true }); writeFileSync(join(to, 'walk.json'), JSON.stringify({ author, version: version.number, id: version.id, folder: null, now: false })); writeFileSync(join(to, 'events.jsonl'), '{"t":"2026-05-04T10:00:00.000Z","type":"hand-back","map":"desk"}\n'); };
+  assert.equal(run(kim.root, 'quiz', 'desk').status, 0);
+  walk(kim, '2026-05-04T10-00-00-000Z', 'Kim', about(kim, versions(kim)[1]));
+  const talk = (text) => { const file = join(dirname(kim.root), 'chat.jsonl'); writeFileSync(file, text); return file; };
+  const all1 = share(kim, '--kind', 'everything', '--talks', talk(lines({ role: 'user', content: 'One' })));
+  const first = open(sam, all1);
+  assert.match(first, /4 versions, and now\/ goes on from 004[\s\S]*Added: 1 walk, 1 test, 1 file of conversations/);
+  assert.deepEqual(versions(sam), versions(kim));
+  assert.ok(!readdirSync(sam.app, { recursive: true }).some((f) => String(f).endsWith('author.txt')));
+  assert.match(run(sam.root, 'report').stdout, /Walked by Kim/);
+  const before = all(sam.root);
+  assert.match(open(sam, all1), /is here already[\s\S]*Nothing was changed/);
+  assert.deepEqual(all(sam.root), before);
+
+  decide(sam, 'Mine.', 'Mine');
+  walk(sam, '2026-05-05T10-00-00-000Z', 'Sam', about(sam, '005-mine'));
+  decide(kim, 'Always.', 'Always');
+  decide(kim, 'Never.', 'Never');
+  walk(kim, '2026-05-06T10-00-00-000Z', 'Kim', about(kim, '006-never'));
+  const now = all(sam.dir), out = open(sam, share(kim, '--kind', 'everything', '--talks', talk(lines({ role: 'user', content: 'One' }, { role: 'user', content: 'Two' }))));
+  assert.match(out, /work of its own: 005 Mine\.[\s\S]*Placed beside it: 006 Always \(from Kim\), 007 Never \(from Kim\)/);
+  assert.match(out, /Added: 1 walk, 1 file of conversations/);
+  assert.deepEqual(all(sam.dir), now);
+  assert.equal(readdirSync(join(sam.app, 'walks')).length, 3);
+  assert.match(readFileSync(join(sam.app, 'talks', 'given', 'chat.jsonl.html'), 'utf8'), /One[\s\S]*Two/);
+  assert.match(run(sam.root, 'report').stdout, /"desk"/, 'a walk finds its version by the id, whatever number it has here');
+  // Without own work now/ goes on.
+  const ann = { root: fresh() };
+  open(ann, all1);
+  assert.match(open(ann, share(kim, '--kind', 'everything')), /now\/ goes on from 006[\s\S]*desk: 005 Always \(text on 1 page\)\n  desk: 006 Never/);
+});
+
+test('opening 6 and 7: another app with the same name, and an older version', () => {
+  const { kim, sam, share, open, versions, from, about, all } = twoPeople();
+  assert.equal(run(sam.root, 'init', 'Tool library').status, 0);
+  const before = all(sam.app);
+  const out = open(sam, share(kim));
+  assert.match(out, /another app here in the folder tool-library, so this one is in tool-library-2\. They are two apps with one name/);
+  assert.deepEqual(all(sam.app), before);
+  sam.app = join(sam.root, 'tool-library-2');
+  sam.dir = join(sam.app, 'now');
+  const now = all(sam.dir), id = from(sam);
+  assert.match(open(sam, share(kim, '--version', '2')), /older than what is here: now\/ goes on from 004 Since when[\s\S]*now\/ was left alone/);
+  assert.deepEqual(all(sam.dir), now);
+  assert.equal(from(sam), id);
+  assert.deepEqual(versions(sam), ['002-reminder-is-an-agreed-word', '004-since-when']);
+  assert.match(run(sam.root, 'keep', 'x', '--app', 'tool-library-2').stdout, /Nothing changed/);
+});
+
+test('a zip is made of a kept version, and its name says which', async () => {
+  const { readZip, writeZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
+  const { root, app, dir } = decided(), project = dirname(root), home = join(project, 'home');
+  for (const kind of ['result', 'work', 'everything']) assert.match(run(root, 'share', '--kind', kind).stderr, /not kept as a version yet[\s\S]*unmaze keep/);
+  assert.match(run(root, 'share').stderr, /--version 003/);
+  assert.match(run(root, 'share', '--version', '9').stderr, /no version "9"\. Versions: 001, 002, 003/);
+  assert.equal(run(root, 'share', '--version', '2', '--kind', 'result').status, 0);
+  assert.equal(run(root, 'keep', 'Since when').status, 0);
+  writeFileSync(join(dir, 'author.txt'), 'x');
+  assert.equal(run(root, 'share').status, 0);
+  // Of two apps in one project, only the conversations about this one go along.
+  assert.equal(run(root, 'init', 'Other').status, 0);
+  const kept = join(home, 'projects', project.replace(/[^A-Za-z0-9]/g, '-'));
+  mkdirSync(kept, { recursive: true });
+  const say = (name, content) => writeFileSync(join(kept, `${name}.jsonl`), lines({ type: 'user', cwd: project, message: { role: 'user', content } }));
+  say('this', 'Look in unmaze/tool-library/now/brief.html');
+  say('other', 'Look in unmaze/other/now/brief.html');
+  const out = runAt(home, root, 'share', '--kind', 'everything', '--app', 'tool-library');
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /4 versions, and now\/ with brief\.html[\s\S]*Conversations: 1\.[\s\S]*1 conversation of this project that did not touch the app tool-library/);
+  assert.deepEqual(readdirSync(project).filter((f) => f.endsWith('.zip')).sort(), ['unmaze-tool-library-everything-kim.zip', 'unmaze-tool-library-result-002-kim.zip', 'unmaze-tool-library-work-004-kim.zip']);
+
+  const read = (name) => readZip(readFileSync(join(project, `unmaze-tool-library-${name}-kim.zip`)));
+  const folder = (f) => readdirSync(join(app, f), { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => posix.join(...join(x.parentPath ?? x.path, x.name).slice(join(app, f).length + 1).split(/[\\/]/))).sort();
+  const [result, work, everything] = ['result-002', 'work-004', 'everything'].map(read);
+  assert.deepEqual([...result.keys()].sort(), folder('002-reminder-is-an-agreed-word').filter((f) => !f.startsWith('unmaze/')), 'a version folder without its unmaze/');
+  assert.deepEqual([...work.keys()].sort(), folder('004-since-when'), 'one whole version folder');
+  assert.deepEqual([...everything.keys()].filter((f) => f.startsWith('unmaze/tool-library/') && !f.includes('/talks/')).sort(), folder('.').filter((f) => f !== 'now/author.txt').map((f) => `unmaze/tool-library/${f}`), 'the whole folder of the app');
+  for (const files of [result, work]) assert.match(files.get('open-me.html'), /Version 00\d: .*\. Made by Kim, \d/);
+  assert.match(work.get('README.txt'), /\/unmaze unmaze-tool-library-work-004-kim\.zip/);
+
+  // Everything is checked before anything is written.
+  const bad = (how) => { const files = [...everything].map(([f, x]) => [f, x]); how(files); const to = fresh(), file = join(dirname(to), 'x.zip'); writeFileSync(file, writeZip(files)); const o = run(to, 'open', file); assert.equal(o.status, 2, o.stdout); assert.ok(!existsSync(to)); return o.stderr; };
+  const change = (files, end, to) => { const x = files.find(([f]) => f.endsWith(end)); x[1] = to(x[1]); };
+  assert.match(bad((files) => files.push(['unmaze/tool-library/001-the-brief/run.js', 'x'])), /does not belong/);
+  assert.match(bad((files) => files.push(['unmaze/other/now/brief.html', 'x'])), /does not belong/);
+  for (const f of ['now/CLAUDE.md', 'Now/a.md', '005-A/unmaze/brief.html']) assert.match(bad((files) => files.push([`unmaze/tool-library/${f}`, 'x'])), /does not belong/);
+  assert.match(bad((files) => change(files, '001-the-brief/unmaze.json', (s) => s.replace(/"id": "[^"]+"/, '"id": "../x"'))), /cannot be read/);
+  assert.match(bad((files) => change(files, '002-reminder-is-an-agreed-word/unmaze.json', (s) => s.replace(/"app": "[^"]{8}/, '"app": "00000000'))), /cannot be read/);
+});
+
+test('when moving on to a newer version fails, now/ is as it was, and opening the zip again repairs it', () => {
+  const { kim, sam, share, open, about, versions, from, all } = twoPeople();
+  open(sam, share(kim, '--version', '1'));
+  writeFileSync(join(kim.dir, 'log.md'), 'We talked.');
+  edit(join(kim.map, 'loans.html'), ['Every loan.', 'All of them.']);
+  assert.equal(run(kim.root, 'keep', 'All of them').status, 0);
+  const zip = share(kim), was = from(sam);
+  // A page cannot go to gone/, and then: the new brief is written, but the log cannot be.
+  for (const [name, make] of [['gone', (f) => writeFileSync(f, 'x')], ['log.md', (f) => mkdirSync(f)]]) {
+    make(join(sam.dir, name));
+    const before = all(sam.dir).filter(([f]) => !f.includes('gone')), out = run(sam.root, 'open', zip, '--port', '47900');
+    assert.equal(out.status, 2);
+    assert.match(out.stderr, /now\/ is as it was\. Open the zip again/);
+    assert.deepEqual(all(sam.dir).filter(([f]) => !f.includes('gone')), before);
+    assert.equal(from(sam), was);
+    renameSync(join(sam.dir, name), join(dirname(sam.root), name));
+  }
+  assert.match(open(sam, zip), /nothing was changed here since\. now\/ goes on from 005/);
+  assert.equal(from(sam), about(kim, versions(kim)[4]).id);
+  assert.match(run(sam.root, 'keep', 'x').stdout, /Nothing changed/);
+  assert.doesNotMatch(run(sam.root, 'versions').stdout, /from Kim/);
+});
+
+test('a zip with everything holds each page that a version holds, however long the names are', () => {
+  const old = library(), root = old.dir, name = `${'a-long-name-'.repeat(8)}.html`;
+  writeFileSync(join(old.map, name), page('Long', ''));
+  const up = upgrade(root, 'Tool library for the whole neighbourhood', '--title', 'A decision that takes many words to write down');
+  assert.equal(up.status, 0, up.stderr);
+  const zip = join(dirname(root), 'all.zip'), out = run(root, 'share', zip, '--kind', 'everything'), there = fresh();
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /because of its name/);
+  assert.equal(run(there, 'open', zip).status, 0);
+  assert.equal(files(there).filter(([f]) => f.endsWith(name)).length, 3, 'in now/, and in the version to go on with and to look at');
+});
+
+test('a log that went on and loose notes in a zip with everything are never dropped without a word', () => {
+  const { kim, sam, share, open, all, decide } = twoPeople(), ann = { root: fresh() };
+  const log = (who, text) => writeFileSync(join(who.dir, 'log.md'), text), read = (at) => readFileSync(at, 'utf8');
+  log(kim, 'One.');
+  decide(kim, 'Always.', 'Always');
+  open(sam, share(kim, '--version', '3'));
+  open(ann, share(kim));
+  log(kim, 'One. Two.');
+  writeFileSync(join(kim.dir, 'notes.md'), 'Ask the shop.');
+  const zip = share(kim, '--kind', 'everything');
+  // Nothing was done here, so the log goes on as well.
+  open(sam, zip);
+  assert.deepEqual([read(join(sam.dir, 'log.md')), read(join(sam.dir, 'notes.md'))], ['One. Two.', 'Ask the shop.']);
+  // The version is here already, so now/ stays, and what is more is laid beside it, once.
+  Object.assign(ann, { app: join(ann.root, 'tool-library'), dir: join(ann.root, 'tool-library', 'now') });
+  const now = all(ann.dir), out = open(ann, zip), at = out.match(/Also in this zip.*: log\.md, notes\.md\. .*laid in (.*)\. Read it there/)[1];
+  assert.deepEqual(all(ann.dir), now);
+  assert.deepEqual([read(join(at, 'log.md')), read(join(at, 'notes.md'))], ['One. Two.', 'Ask the shop.']);
+  const before = all(ann.root);
+  assert.match(open(ann, zip), /Nothing was changed/);
+  assert.deepEqual(all(ann.root), before);
+  log(kim, 'One. Two. Three.');
+  open(ann, share(kim, '--kind', 'everything'));
+  assert.equal(readdirSync(join(ann.app, 'received')).length, 2, 'and never over what was there');
+});
+
+test('a zip does not change the map under somebody who is walking it', async (t) => {
+  const { kim, sam, share, open, all, versions } = twoPeople();
+  open(sam, share(kim, '--version', '3'));
+  const before = all(sam.root), stop = await walking(t, sam.root), zip = share(kim);
+  const out = run(sam.root, 'open', zip, '--port', '47900');
+  assert.equal(out.status, 2);
+  assert.match(out.stderr, /walk of this folder is running[\s\S]*Nothing was changed/);
+  assert.deepEqual(all(sam.root), before);
+  await stop();
+  assert.match(open(sam, zip), /now\/ goes on from 004/);
+  assert.equal(versions(sam).length, 2);
+});
+
+test('opening looks at what is here already: a folder of before, and work that is not of the user', () => {
+  const { kim, sam, share, open, decide } = twoPeople(), old = library().dir, before = files(old);
+  const refused = run(old, 'open', share(kim));
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /older Unmaze, and that could be this app\. Nothing was changed\. Run first: unmaze upgrade/);
+  assert.deepEqual(files(old), before);
+  // Lee did nothing, and gets the work of two people who both went on from 003.
+  const lee = { root: fresh() };
+  open(sam, share(kim, '--version', '3'));
+  decide(sam, 'Mine.', 'Of Sam');
+  open(lee, share(kim));
+  const out = open(lee, share(sam));
+  assert.match(out, /now\/ goes on from 004 Since when, Kim, .*was not made from that one[\s\S]*Placed beside it: 005 Of Sam \(from Sam\)/);
+  assert.doesNotMatch(out, /of its own/);
+});
+
+test('other line endings are no change', () => {
+  const { kim, sam, share, open } = twoPeople(), zip = share(kim, '--version', '3');
+  open(sam, zip);
+  for (const [f, text] of files(sam.app)) if (f.endsWith('.html')) writeFileSync(f, text.replace(/\r?\n/g, '\r\n'));
+  assert.doesNotMatch(open(sam, zip), /not the same/);
+  assert.match(run(sam.root, 'keep', 'x').stdout, /Nothing changed/);
+  assert.match(open(sam, share(kim)), /nothing was changed here since/);
+  edit(join(sam.app, '003-een-einde-loan-is-over', 'unmaze', 'maps', 'desk', 'loan.html'), ['One loan.', 'A loan.']);
+  assert.match(open(sam, zip), /not the same as what is here/);
+});
+
+test('a decision can begin with a minus, and an option that does not exist is still refused', () => {
+  const { root } = decided();
+  assert.match(run(root, 'keep', '--autor').stderr, /did not expect "--autor"/);
+  assert.match(run(root, 'keep', '-5% off').stdout, /Kept as 004 -5% off/);
 });

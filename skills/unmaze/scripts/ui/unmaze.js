@@ -173,11 +173,14 @@
   }
 
   function onOverview() {
+    const V = C.compare; // several versions of the map in one drawing, of which one is shown
+    let shown = V?.last, lit = new Set();
     const look = (what) => quietly({ type: 'look', map: C.map, what });
     // Start as the person who comes first: text for several people at once is hard to read. '' is a choice for everyone.
     if (store.get('as') == null && C.first) store.set('as', C.first);
-    quietly({ type: 'overview', map: C.map, as: store.get('as') || undefined });
-    addEventListener('pageshow', (e) => { if (e.persisted) { quietly({ type: 'overview', map: C.map, back: true }); showPending(); } });
+    if (V) look('looked at what changed');
+    else quietly({ type: 'overview', map: C.map, as: store.get('as') || undefined });
+    addEventListener('pageshow', (e) => { if (e.persisted && !V) { quietly({ type: 'overview', map: C.map, back: true }); showPending(); } });
 
     // Few people say when they are done, so ask when they come back.
     const pending = $('#unmaze-pending');
@@ -186,8 +189,8 @@
       pending.hidden = !w;
       if (w) $('strong', pending).textContent = w.title;
     };
-    showPending();
-    $$('button', pending).forEach((b) => b.addEventListener('click', () => {
+    if (pending) showPending();
+    if (pending) $$('button', pending).forEach((b) => b.addEventListener('click', () => {
       const w = store.get('walk');
       if (w) quietly({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, outcome: b.dataset.end });
       store.set('walk', null);
@@ -206,19 +209,21 @@
     // The links behind a line of Groups or Network, where the menu has lines of its own. The first one says which way is forth.
     const behindLine = ({ dataset: { links: list, from, to }, classList }) => (list ? list.split(' ').map((i) => links[i])
       : links.filter((l) => l.global === classList.contains('global') && ((l.from === from && l.to === to) || (l.from === to && l.to === from))));
+    const isIn = (where, v) => !where || where.includes(v);
+    const there = (l) => isIn(l.in, shown);
     const goesForth = (line, l) => (line.dataset.links ? home(l.from) === home(behindLine(line)[0].from) : l.from === line.dataset.from);
 
     const showAs = () => {
       $$('[data-for]', root).forEach((n) => n.classList.toggle('shut', !mine(n.dataset.for.split(' '))));
       $$('.flow', root).forEach((f) => {
-        const n = f.dataset.links.split(' ').filter((i) => mine(C.links[i].for)).length;
+        const n = f.dataset.links.split(' ').filter((i) => mine(C.links[i].for) && there(C.links[i])).length;
         f.classList.toggle('none', !n);
         if ($('text', f)) $('text', f).textContent = n;
         else $('path:not(.reach)', f).setAttribute('stroke-width', Math.min(9, 0.6 + n * 0.7));
       });
       // An arrowhead is there when this person has a link that way. Without it, the line goes on up to the block.
       $$('.flow, .edge[data-both]', root).forEach((x) => {
-        const line = $('path:not(.reach)', x), own = behindLine(x).filter((l) => mine(l.for));
+        const line = $('path:not(.reach)', x), own = behindLine(x).filter((l) => mine(l.for) && (there(l) || lit.has(l.i)));
         if (!line) return;
         const gone = (end, forth) => {
           const has = own.some((l) => goesForth(x, l) === forth);
@@ -341,10 +346,12 @@
     };
     const rest = () => { if (chosen) light(chosen); else trace(traced); };
     const near = (el, what) => {
+      if (V) return;
       for (const on of ['mouseenter', 'focus']) el.addEventListener(on, () => light(what));
       for (const off of ['mouseleave', 'blur']) el.addEventListener(off, rest);
     };
     const click = (el, what) => {
+      if (V) return;
       el.addEventListener('click', (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
@@ -385,6 +392,7 @@
     if (!trail.length) trail = [C.pages['index.html'] ? 'index.html' : Object.keys(C.pages)[0]];
     const focusOn = (id) => { trail = [...trail, id].slice(-12); drawFocus(); };
     const drawFocus = () => {
+      if (V) return;
       store.set('trail', trail);
       const id = trail[trail.length - 1], p = C.pages[id];
       const order = { go: 0, action: 1, redirect: 2, back: 3 };
@@ -409,7 +417,7 @@
     const again = () => { drawFocus(); if (chosen) choose(chosen); };
 
     // A drawing takes the width there is, as long as it can be read. After that it scrolls inside its frame.
-    const SMALLEST = 0.75;
+    const SMALLEST = V ? 0.6 : 0.75; // to compare, the whole picture counts more than each word in it
     const slide = document.createElement('input');
     Object.assign(slide, { type: 'range', className: 'slide', min: 0, tabIndex: -1 });
     slide.setAttribute('aria-hidden', 'true'); // the frame itself scrolls with the arrow keys
@@ -449,6 +457,7 @@
 
     // One view at a time.
     const tabs = $$('[role=tab]', root);
+    let moved = null;
     const show = (wanted, asked) => {
       const tab = tabs.find((t) => t.id === `tab-${wanted}`) ?? tabs[0];
       tabs.forEach((t) => {
@@ -463,6 +472,7 @@
       const start = $$(`[data-view=${root.dataset.view}] [data-page="index.html"]`, root).find((n) => n.closest('svg')?.getClientRects().length), map = start?.closest('.map');
       if (map) map.scrollLeft += start.getBoundingClientRect().left - map.getBoundingClientRect().left - map.clientWidth / 3;
       choose(null);
+      if (V) { moved?.(asked); return; }
       if (!asked) return;
       liked.set('view', root.dataset.view);
       view = root.dataset.view;
@@ -480,6 +490,164 @@
         show(next.id.slice(4), true);
       });
     });
+    /** One change at a time: its parts light up, the rest is grey. Without a choice there are no colours. */
+    function comparing() {
+      const items = $$('[data-change]');
+      const asked = new URLSearchParams(location.hash.slice(1));
+      let at = -1, part = null, side = 'now';
+      const change = () => V.changes[at] ?? { from: 0, to: V.last, parts: [] };
+      const parts = () => (part == null ? change().parts : [change().parts[part]]);
+      const drawing = () => $$(`[data-view=${root.dataset.view}]`, root).find((s) => s.getClientRects().length);
+      const address = () => {
+        const a = new URLSearchParams({ view: root.dataset.view, at: side });
+        if (at >= 0) a.set('change', at + 1);
+        if (part != null) a.set('part', part + 1);
+        view = String(a);
+        mark();
+      };
+      const away = (el) => {
+        const { page, word, of, state, links: list, from } = el.dataset, gone = (where) => !isIn(where, shown);
+        if (list || from) return !behindLine(el).some(there);
+        if (state) return gone(V.in.state[state]);
+        if (of) return gone(V.in.relation[`${word} > ${of}`]);
+        return word ? gone(V.in.word[word]) : page ? gone(V.in.page[page]) : el.dataset.pages.split(' ').every((id) => gone(V.in.page[id]));
+      };
+      const all = [...nodes, ...edges, ...boxes, ...$$('.state', root)];
+      const paint = () => {
+        const { from, to } = change();
+        shown = side === 'was' ? from : to;
+        root.classList.toggle('picked', at >= 0);
+        const rank = ['changed', 'gone', 'new'], kinds = new Map();
+        const give = (el, kind) => { if (rank.indexOf(kind) > rank.indexOf(kinds.get(el))) kinds.set(el, kind); };
+        const near = new Set(), pages = parts().filter((p) => p.on.from);
+        lit = new Set(links.filter((l) => !l.global && pages.some(({ on, kind }) => on.from === l.from && on.to === l.to && (isIn(l.in, from) || isIn(l.in, to)) && (kind === 'changed' || !isIn(l.in, from) || !isIn(l.in, to)))).map((l) => l.i));
+        for (const { kind, on } of parts()) {
+          if (on.page) nodes.filter((n) => n.dataset.page === on.page).forEach((n) => give(n, kind));
+          if (on.of) edges.filter((x) => x.dataset.word === on.word && x.dataset.of === on.of).forEach((x) => { give(x, kind); boxes.filter((b) => [on.word, on.of].includes(b.dataset.word)).forEach((b) => near.add(b)); });
+          else if (on.word) boxes.filter((b) => b.dataset.word === on.word).forEach((b) => give(b, kind));
+          if (on.state) $$('.state', root).filter((s) => s.dataset.state === on.state).forEach((s) => give(s, kind));
+          if (on.from) nodes.filter((n) => [on.from, on.to].includes(n.dataset.page) && !n.closest('[data-view=words]')).forEach((n) => near.add(n));
+        }
+        for (const x of edges.filter((e) => !e.dataset.word)) {
+          const own = behindLine(x).filter((l) => isIn(l.in, from) || isIn(l.in, to)), hit = own.filter((l) => lit.has(l.i));
+          if (hit.length) give(x, own.every((l) => !isIn(l.in, from)) ? 'new' : own.every((l) => !isIn(l.in, to)) ? 'gone' : 'changed');
+        }
+        for (const el of [...kinds.keys(), ...near]) { const box = el.parentElement.closest('.box'); if (box) near.add(box); }
+        $$('.badge', root).forEach((b) => b.remove());
+        for (const el of all) {
+          const kind = kinds.get(el);
+          el.classList.remove('new', 'gone', 'changed');
+          if (kind) el.classList.add(kind);
+          el.classList.toggle('lit', !!kind);
+          el.classList.toggle('near', near.has(el));
+          el.classList.toggle('away', !!away(el) && !(kind === 'gone' && side === 'now'));
+        }
+        $$('[data-in]', root).forEach((n) => n.classList.toggle('away', !n.dataset.in.split(' ').includes(String(shown))));
+        showAs();
+        const svg = drawing(), visible = [...kinds].filter(([el]) => svg?.contains(el) && !el.classList.contains('away') && el.getClientRects().length);
+        for (const [el, kind] of visible) {
+          const rect = $(':scope > rect', el), line = $('path:not(.reach)', el), row = $('text', el);
+          let x, y;
+          if (rect) [x, y] = [+rect.getAttribute('x'), +rect.getAttribute('y')];
+          else if (el.matches('.row, .state')) [x, y] = [+row.getAttribute('x') - 11, +row.getAttribute('y') - 4];
+          else if (line) ({ x, y } = line.getPointAtLength(line.getTotalLength() * (row ? 0.2 : 0.5))); // not on the words of a line
+          else continue;
+          const b = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          b.setAttribute('class', 'badge');
+          b.innerHTML = `<circle cx="${x}" cy="${y}" r="${rect ? 9 : 7}"/><text x="${x}" y="${y + 4.5}" text-anchor="middle">${{ new: '+', gone: '−', changed: '~' }[kind]}</text>`;
+          el.append(b);
+        }
+        // How much of it each view shows, so that nobody looks for it in the wrong one.
+        tabs.forEach((t) => {
+          const panel = document.getElementById(t.getAttribute('aria-controls')), n = [...kinds.keys()].filter((el) => el.closest('.full') && panel.contains(el)).length;
+          t.classList.toggle('empty', at >= 0 && !n);
+          let c = $('.lit-here', t);
+          if (!c) { c = document.createElement('em'); c.className = 'lit-here'; $('strong', t).append(c); }
+          c.textContent = at < 0 ? '' : n ? `${n} ${n === 1 ? 'part' : 'parts'}` : 'nothing';
+        });
+        return visible.map(([el]) => el);
+      };
+      /** Brings what lights up into sight. */
+      const reveal = (els) => {
+        const map = drawing()?.closest('.map');
+        if (!map || !els.length) return;
+        const frame = map.getBoundingClientRect(), all4 = els.map((el) => el.getBoundingClientRect());
+        for (const [low, high, size, key] of [['left', 'right', 'width', 'scrollLeft'], ['top', 'bottom', 'height', 'scrollTop']]) {
+          const [from, to] = [Math.min(...all4.map((b) => b[low])), Math.max(...all4.map((b) => b[high]))];
+          map[key] += to - from > frame[size] - 40 ? from - frame[low] - 20 : (from + to) / 2 - (frame[low] + frame[high]) / 2;
+        }
+      };
+      const flip = (to) => {
+        side = to;
+        $$('[data-side]', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === side)));
+        paint();
+        address();
+      };
+      moved = (asked2) => { const els = paint(); if (asked2) reveal(els); address(); };
+      const go = (to, wanted = null, one = null) => {
+        at = to;
+        part = one;
+        items.forEach((li, i) => {
+          li.classList.toggle('current', i === at);
+          $('.pick', li).setAttribute('aria-expanded', String(i === at));
+          $('.parts', li).hidden = i !== at;
+          $$('[data-part]', li).forEach((b) => b.setAttribute('aria-pressed', String(i === at && +b.dataset.part === part)));
+        });
+        const steps = $('.steps span');
+        if (steps) steps.textContent = at < 0 ? `${items.length} in all` : `${at + 1} of ${items.length}`;
+        if (items[at]) $('.pick', items[at]).scrollIntoView({ block: items[at].offsetHeight > 400 ? 'start' : 'nearest' });
+        show(wanted ?? V.changes[at]?.view ?? root.dataset.view ?? 'network');
+        reveal(paint());
+      };
+      const said = store.get('judged') ?? {};
+      items.forEach((li, i) => {
+        const { title, version } = V.changes[i], key = `${C.map} ${version} ${title}`, input = $('input', li), output = $('output', li);
+        const showSaid = () => {
+          const s = said[key];
+          $$('[data-verdict]', li).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.verdict === s?.verdict)));
+          $('.said-so', li).textContent = s ? [{ yes: 'Yes', no: 'No' }[s.verdict], s.text && `“${s.text}”`].filter(Boolean).join(': ') : '';
+        };
+        input.value = said[key]?.text ?? '';
+        showSaid();
+        const judge = async (verdict) => {
+          const now = { verdict: verdict ?? '', text: input.value.trim() };
+          try { await post({ type: 'judge', map: C.map, version, change: title, ...now }); } catch { output.textContent = 'Not saved: Unmaze is not running.'; return; }
+          said[key] = now;
+          store.set('judged', said);
+          output.textContent = 'Saved.';
+          showSaid();
+        };
+        $('.pick', li).addEventListener('click', () => go(i === at ? -1 : i));
+        $$('[data-verdict]', li).forEach((b) => b.addEventListener('click', () => judge(said[key]?.verdict === b.dataset.verdict ? '' : b.dataset.verdict)));
+        input.addEventListener('change', () => judge(said[key]?.verdict));
+        $$('[data-part]', li).forEach((b) => b.addEventListener('click', () => {
+          const one = part === +b.dataset.part ? null : +b.dataset.part, { on } = V.changes[i].parts[+b.dataset.part];
+          go(i, one == null || on.word || on.state ? null : on.page || on.from ? (root.dataset.view === 'words' ? 'network' : root.dataset.view) : root.dataset.view, one);
+        }));
+      });
+      const step = (by) => go(at < 0 ? (by > 0 ? 0 : items.length - 1) : (at + by + items.length) % items.length);
+      $$('[data-go]').forEach((b) => b.addEventListener('click', () => step(+b.dataset.go)));
+      $$('[data-side]', root).forEach((b) => b.addEventListener('click', () => flip(b.dataset.side)));
+      for (const s of $$('.range select')) s.addEventListener('change', () => { location.href = `/compare?${new URLSearchParams({ map: C.map, from: $('#from').value, to: $('#to').value })}`; });
+      // A part of the drawing leads to the change it belongs to, not to a page that may be gone.
+      root.addEventListener('click', (e) => {
+        const el = e.target.closest('.node, .state, .box');
+        if (!el) return;
+        e.preventDefault();
+        const { page, word, state } = el.dataset;
+        const i = V.changes.findIndex((c) => c.parts.some(({ on }) => (page ? on.page === page : state ? on.state === state : word && on.word === word)));
+        if (i >= 0) go(i, root.dataset.view);
+      });
+      addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.('input:not([type=checkbox]), select, [role=tab], .map')) return;
+        const does = { ArrowRight: () => step(1), ArrowLeft: () => step(-1), b: () => flip(side === 'now' ? 'was' : 'now'), Escape: () => go(-1) }[e.key];
+        if (does && items.length) { e.preventDefault(); does(); }
+      });
+      if (asked.get('at') === 'was') flip('was');
+      const first = Number(asked.get('change')) - 1, one = Number(asked.get('part')) - 1;
+      go(items[first] ? first : -1, asked.get('view'), items[first] && V.changes[first].parts[one] ? one : null);
+    }
+
     const only = $('#icons-only');
     const setIcons = () => { root.classList.toggle('icons-only', !!only?.checked); fit(); choose(null); };
     if (only) {
@@ -493,6 +661,7 @@
     showAs();
     drawFocus();
     setIcons();
+    if (V) { comparing(); return; }
     show(view || liked.get('view'));
 
     $$('[data-path]').forEach((b) => b.addEventListener('click', () => {
