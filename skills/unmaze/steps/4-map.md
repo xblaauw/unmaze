@@ -1,6 +1,6 @@
 # 4. The map
 
-**One map, one part at a time.** Start with the user type the app exists for and their one to three most important goals. That is about 5 to 12 pages. Take a second user type along only when the goal cannot be finished without them, such as someone who has to approve. Name the goals the map covers in `unmaze:goals`, so everyone can see that it is a part. Do not draw the rest yet: say what comes next and leave it.
+**One map, built from the whole brief.** Every user type, every goal and every thing in the brief gets its place in it, under the brief's own words.
 
 **Zero in by asking, not by drawing everything.** When you see more than one good structure, find the question that decides between them. Put it in terms of what people do, with your guess:
 
@@ -16,7 +16,7 @@ With more than one user type, read [reference/growth.md](../reference/growth.md)
 
 In the map's first paragraph, say in one sentence what it bets on and what it gives up.
 
-Be quick and rough. Each page is a title, a sentence or two, a short list of what it will contain, and its links. No styling, no scripts, and no sample data beyond one believable example per list. Start with the pages the goals need, and add others only when something requires them.
+Be quick and rough. Each page is a title, which is the kind of page in the words of the brief ("Invoice", not "Invoice 2041, Jansen"), a sentence or two, a short list of what it will contain, and its links. No styling, no scripts, and no sample data beyond one believable example per list. Start with the pages the goals need, and add others only when something requires them.
 
 Run `gaps <map>` too: it shows who can open what, and which moments no page tells anyone about.
 

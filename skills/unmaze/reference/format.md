@@ -61,6 +61,8 @@ Once a map is approved, add `<meta name="unmaze:accepted" content="map-name">` t
 
 All pages of a map sit in one folder, with no subfolders. The file name is the page's identity, so pick it well: links, journeys and feedback all refer to it.
 
+**The title is the kind of page**, in the words of the brief: `Invoice`, not `Invoice 2041, Jansen`. The diagram shows titles. An example belongs inside the page.
+
 **Keep it short.** One or two sentences, at most six things it contains, and its links. If it needs more, it may be two pages.
 
 **Write for whoever is looking.** When a page serves several user types, mark each line that is for some of them, instead of starting it with "For agents:". The viewer then sees only their own page: `<li data-users="agent">Requests waiting for a decision</li>`. Do the same with a summary that differs, using one `<p>` for each.
@@ -92,7 +94,7 @@ The link text is the label people will click. It has to make sense to someone wh
 - not `A request`, but `Anna, running shoes, waiting 3 days`
 - not `A product`, but `Running shoes`
 
-Otherwise people cannot tell it from `All requests` and `Requests` next to it. One example per list is enough.
+Otherwise people cannot tell it from `All requests` and `Requests` next to it. One example per list is enough. The diagram leaves it out: a line to a page with `unmaze:item` shows the title of that page instead.
 
 On the `<a>`:
 

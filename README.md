@@ -33,7 +33,7 @@ What you get is a folder `unmaze/` in your project, with a short brief and the a
 1. **Pour it out.** You tell everything, in any order.
 2. **From the ground up.** Why, people, things, life, jobs: one at a time, each with its own yes.
 3. **The brief.** Requirements, words, and goals that can be checked.
-4. **The map.** One part at a time, as plain linked pages.
+4. **The map.** The whole brief, as plain linked pages.
 5. **Improve.** Agents who have never seen it try to find their way, and the weakest place is fixed.
 6. **The walk.** You try it in the browser and leave notes.
 7. **Align.** Each problem is fixed in the layer it comes from.

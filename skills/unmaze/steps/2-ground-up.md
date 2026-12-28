@@ -108,7 +108,7 @@ Put the people next to the things and ask what each comes to do. Phrase it as th
 
 If someone has no job with any thing, they may not belong in the app. If nobody does anything with a thing, it may be a detail of another.
 
-These become the goals: see [5-improve.md](5-improve.md) for how to make them checkable. Choose the one to three without which the app has no reason to exist, and leave the rest for later.
+These become the goals: see [5-improve.md](5-improve.md) for how to make them checkable. A story the user tells is an example to test with until they say it is the goal: it does not become the text of a goal or the name of a map.
 
 ## How to ask
 
