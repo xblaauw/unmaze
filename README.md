@@ -26,7 +26,7 @@ Ask your agent for it, in your own words:
 
 It also works on an app that exists: it draws the part you want to change as it is today, changes the drawing with you, and ends with a list of what to change in the app.
 
-What you get is a folder `unmaze/` in your project, with a short brief, one agreed word for each thing, and the approved map. The next step, a design skill or the build, starts from those.
+What you get is a folder `unmaze/` in your project, with a folder for each app, and in it a version for each decision you took: a short brief, one agreed word for each thing, and the approved map. The next step, a design skill or the build, starts from those.
 
 ## What it does
 
@@ -48,9 +48,15 @@ Step 5 works best when your agent can start subagents. Without them, the skill s
 Ask your agent to share the map. It makes one zip that you can send to anybody:
 
 - **To look at:** unzip it and double-click `open-me.html`. The whole map opens in the browser, with every view and page, and goals to walk. No installation, no server, no internet.
-- **To go on with:** in an agent that has this skill, `/unmaze shared.zip`. It picks up where you were.
+- **To go on with:** in an agent that has this skill, `/unmaze unmaze-tools-work-003-kim.zip`. It picks up where you were.
 
-The zip holds the brief, the maps, your idea and the log of the conversation. The last two are in your own words, and can be left out. Tests, clicks and notes are never in it.
+There are three kinds, and your agent asks which one you want:
+
+- **Result:** only to look at.
+- **Work:** one version, also to go on with. It adds the brief, the maps, your idea and the log of the conversation. The last two are in your own words, and can be left out.
+- **Everything:** the whole folder of the app, with every version, walk, test and conversation with your agent about it. Be careful who you share this with: it can hold sensitive or secret information.
+
+Every decision is kept as a version, so you can send 003 today and 004 next week. If the other person changed nothing, they go on from 004 and hear what changed. If they did, your version is placed beside theirs, with your name, and they choose what to take over. Nothing is merged by itself.
 
 A zip from somebody else is checked before anything is written: only the files that belong in it, and never over your own work. Scripts in its pages do not run when you walk it.
 
@@ -60,7 +66,7 @@ It does not design how things look, choose technology or write app code. It is n
 
 ## Privacy
 
-Everything stays on your computer. `walk` serves the map on localhost only and writes your clicks and notes to `unmaze/feedback/` in your project. Look at that folder before you publish a project. Nothing is sent when you share: you get a file, and decide yourself who receives it.
+Everything stays on your computer. `walk` serves the map on localhost only and writes your clicks and notes to `walks/` in the folder of the app, in `unmaze/`. Look at that folder before you publish a project. Nothing is sent when you share: you get a file, and decide yourself who receives it.
 
 ## Development
 

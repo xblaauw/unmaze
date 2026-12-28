@@ -143,3 +143,9 @@ Where the slice stops, use a stub: a page with a title, one sentence, and `<meta
 ```
 
 The `<h1>` names the map and the first `<p>` says what it bets on. Each section is the path you intend for one goal, from where the user is when they think of it to where they are done. The last page says that it is done and that nothing is left to do. A journey of one page cannot be walked. There must be a link between each step and the next. A goal can have more than one section, for instance when a payment fails. If user types really need different paths, mark each section with `data-users`; the check asks whether that is needed.
+
+## Versions
+
+`keep` writes a version; never write or change one by hand. Its `unmaze.json` holds the `title` (the decision in full), `number`, `author`, `kept` (when), and ids that stay the same wherever the version goes: `app`, `id`, `from` (the version it was made from) and `after` (all versions before it, the first one first). A version that came in a zip also has `received`. Numbers are only for people: when two people go on from 003, both make a 004, and the one that comes in gets the next free number. `now/goes-on-from.json` holds the `app` and the version that the work goes on from; leave it alone. When a newer version takes the place of `now/`, pages it no longer has go to `now/gone/`; they are also in the version before. Line endings do not count as a change.
+
+Between two versions a page or word is the same one as long as its id is. With the same id and another name it is renamed; with another id it is gone and new. So never give an old file name to a page that is about something else. Requirements, capabilities and page settings are not compared, except who can open a page and what it is about.
