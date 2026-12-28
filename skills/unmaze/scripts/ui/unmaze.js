@@ -282,6 +282,7 @@
       chosen = what;
       $$('.chosen', root).forEach((n) => n.classList.remove('chosen'));
       behind.hidden = !what;
+      if (!what) root.style.removeProperty('--behind');
       if (!what) { trace(traced); return; }
       what.el.classList.add('chosen');
       light(what);
@@ -299,6 +300,7 @@
         say(`${esc(one)} and ${esc(two)}`, `<div class="sides">${block(`To ${esc(two)}`, seen.filter(forth), true)}${block(`To ${esc(one)}`, seen.filter((l) => !forth(l)), true)}</div>`);
       }
       showAs();
+      root.style.setProperty('--behind', `${behind.offsetHeight}px`);
       const [low, top] = [what.el.getBoundingClientRect().bottom, behind.getBoundingClientRect().top];
       if (low > top) scrollBy({ top: low - top + 24 });
     };
@@ -406,6 +408,45 @@
     };
     const again = () => { drawFocus(); if (chosen) choose(chosen); };
 
+    // A drawing takes the width there is, as long as it can be read. After that it scrolls inside its frame.
+    const SMALLEST = 0.75;
+    const slide = document.createElement('input');
+    Object.assign(slide, { type: 'range', className: 'slide', min: 0, tabIndex: -1 });
+    slide.setAttribute('aria-hidden', 'true'); // the frame itself scrolls with the arrow keys
+    slide.addEventListener('input', () => { slide.previousElementSibling.scrollLeft = slide.value; });
+    $$('.map', root).forEach((map) => map.addEventListener('scroll', () => { if (map.nextElementSibling === slide) slide.value = map.scrollLeft; }, { passive: true }));
+    let scale = 1;
+    const sizes = {}; // per view, '' is Fit
+    const fit = () => {
+      const map = $(`#view-${root.dataset.view} .map`), drawings = map ? $$(':scope > svg', map) : [];
+      const drawing = drawings.find((s) => s.getClientRects().length);
+      if (!drawing) return;
+      const own = Number(sizes[root.dataset.view] ??= liked.get(`zoom-${root.dataset.view}`) ?? ''), { paddingLeft, paddingRight } = getComputedStyle(map);
+      const room = map.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      const middle = (map.scrollLeft + map.clientWidth / 2) / map.scrollWidth;
+      scale = own || Math.max(SMALLEST, Math.min(1, room / drawing.viewBox.baseVal.width));
+      drawing.style.width = `${drawing.viewBox.baseVal.width * scale}px`;
+      drawing.style.height = `${drawing.viewBox.baseVal.height * scale}px`;
+      const beyond = map.scrollWidth - map.clientWidth, wide = beyond > 1;
+      map.classList.toggle('wide', wide);
+      for (const [k, v] of Object.entries({ tabindex: 0, role: 'region', 'aria-label': 'The drawing, scrolls sideways' })) if (wide) map.setAttribute(k, v); else map.removeAttribute(k);
+      if (wide) map.after(slide); else slide.remove();
+      map.scrollLeft = middle * map.scrollWidth - map.clientWidth / 2;
+      slide.max = beyond;
+      slide.value = map.scrollLeft;
+      slide.style.setProperty('--thumb', `${Math.max(40, map.clientWidth ** 2 / map.scrollWidth)}px`);
+      $('.zoom output', root).textContent = `${Math.round(scale * 100)}%`;
+      $('[data-zoom=fit]', root).setAttribute('aria-pressed', String(!own));
+    };
+    $$('[data-zoom]', root).forEach((b) => b.addEventListener('click', () => {
+      const by = Number(b.dataset.zoom); // to the next ten percent
+      const to = by > 0 ? Math.floor(scale * 10 + 1.01) : Math.ceil(scale * 10 - 1.01);
+      sizes[root.dataset.view] = by ? Math.max(3, Math.min(20, to)) / 10 : '';
+      liked.set(`zoom-${root.dataset.view}`, sizes[root.dataset.view]);
+      fit();
+    }));
+    addEventListener('resize', fit);
+
     // One view at a time.
     const tabs = $$('[role=tab]', root);
     const show = (wanted, asked) => {
@@ -417,6 +458,7 @@
         document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
       });
       root.dataset.view = tab.id.slice(4);
+      fit();
       // On a small screen, begin where people do.
       const start = $$(`[data-view=${root.dataset.view}] [data-page="index.html"]`, root).find((n) => n.closest('svg')?.getClientRects().length), map = start?.closest('.map');
       if (map) map.scrollLeft += start.getBoundingClientRect().left - map.getBoundingClientRect().left - map.clientWidth / 3;
@@ -439,7 +481,7 @@
       });
     });
     const only = $('#icons-only');
-    const setIcons = () => { root.classList.toggle('icons-only', !!only?.checked); choose(null); };
+    const setIcons = () => { root.classList.toggle('icons-only', !!only?.checked); fit(); choose(null); };
     if (only) {
       only.checked = liked.get('icons') === '1';
       only.addEventListener('change', () => { liked.set('icons', only.checked ? '1' : ''); setIcons(); look(only.checked ? 'showed icons only' : 'showed icons and titles'); });
