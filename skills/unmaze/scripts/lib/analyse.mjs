@@ -1,5 +1,6 @@
 // Compares what a map makes possible with what its journeys intend.
 
+import { withGroup } from './findings.mjs';
 import { goalFindings } from './goals.mjs';
 import { findIcons, hasIcon } from './icons.mjs';
 import { agreedWords, pattern, says, withoutLonger, wordOfId, wordsIn } from './words.mjs';
@@ -118,10 +119,10 @@ export const STEPS = ['why', 'people', 'things', 'life', 'jobs'];
 export function analyseBrief(brief, hasMaps = false) {
   const out = [];
   const add = (level, rule, message) => out.push({ level, rule, message });
-  if (!brief) return [{ level: 'error', rule: 'no-brief', message: 'brief.html is missing' }];
+  if (!brief) return [withGroup({ level: 'error', rule: 'no-brief', message: 'brief.html is missing' })];
   if (!brief.purpose) add('error', 'no-purpose', 'The brief has no purpose (an element with id="purpose")');
   const unsettled = STEPS.filter((s) => !brief.settled?.includes(s));
-  if (hasMaps && unsettled.length) add('warn', 'not-settled', `There is a map, but the user has not agreed yet on: ${unsettled.join(', ')} (unmaze:settled)`);
+  if (hasMaps && unsettled.length) add('warn', 'not-settled', `There is a map, but the user has not agreed yet on: ${unsettled.join(', ')} (unmaze:settled). Is that right as it is?`);
   const things = new Set((brief.words ?? []).map((w) => w.id).filter(Boolean));
   for (const { thing, states } of brief.lives ?? []) {
     if (!things.has(thing)) add('error', 'unknown-thing', `The brief describes the life of "${thing}", which is not among its things`);
@@ -140,7 +141,7 @@ export function analyseBrief(brief, hasMaps = false) {
     if (same.length > 1) add('warn', 'same-icon', `${same.map((w) => w.word).join(' and ')} have the same icon, "${icon}"`);
   }
   if (drawn.length < agreed.length) add('info', 'no-icon', `No icon yet for: ${agreed.filter((w) => !w.icon).map((w) => w.word).join(', ')} (data-icon)`);
-  if (!brief.system) add('info', 'no-system', 'No design system is chosen yet: it decides how people expect to get around');
+  if (!brief.system) add('info', 'no-system', 'No design system is chosen yet: which one will it be? It decides how people expect to get around');
   const reqs = new Set(brief.requirements.map((r) => r.id));
   const users = new Set(brief.users.map((u) => u.id));
   for (const item of [...brief.requirements, ...brief.capabilities, ...brief.goals]) if (!item.id) add('error', 'no-id', `"${item.text}" has no id`);
@@ -149,10 +150,10 @@ export function analyseBrief(brief, hasMaps = false) {
   for (const item of [...brief.capabilities, ...brief.goals]) {
     for (const r of item.for) if (!reqs.has(r)) add('error', 'unknown-requirement', `${item.id} refers to ${r}, which is not in the brief`);
   }
-  for (const c of brief.capabilities) if (!c.for.length) add('warn', 'orphan-capability', `${c.id} "${c.text}" serves no requirement: drop it, or find the requirement behind it`);
+  for (const c of brief.capabilities) if (!c.for.length) add('warn', 'orphan-capability', `${c.id} "${c.text}" serves no requirement: is it needed, and for what?`);
   for (const r of brief.requirements) {
-    if (!brief.capabilities.some((c) => c.for.includes(r.id))) add('warn', 'unmet-requirement', `${r.id} "${r.text}" has no capability`);
-    if (!brief.goals.some((g) => g.for.includes(r.id))) add('info', 'no-goal', `${r.id} "${r.text}" is not exercised by any goal`);
+    if (!brief.capabilities.some((c) => c.for.includes(r.id))) add('warn', 'unmet-requirement', `${r.id} "${r.text}" has no capability: what should people be able to do for it?`);
+    if (!brief.goals.some((g) => g.for.includes(r.id))) add('info', 'no-goal', `${r.id} "${r.text}" is not exercised by any goal: who does what for it?`);
   }
   for (const g of brief.goals) for (const u of g.users) if (!users.has(u)) add('error', 'unknown-user', `${g.id} is for "${u}", who is not in the brief`);
   const open = access(brief);
@@ -160,7 +161,7 @@ export function analyseBrief(brief, hasMaps = false) {
     if (u.is && !users.has(u.is)) add('error', 'unknown-user', `${u.name} is a kind of "${u.is}", who is not in the brief`);
     if (!brief.goals.some((g) => open(g.users, u.id))) add('warn', 'idle-user', `${u.name} has no goal: what do they come to do?`);
   }
-  return out;
+  return out.map(withGroup);
 }
 
 /** What the overview needs: the findings on the brief under '', and those on each map under its name. */
@@ -168,7 +169,7 @@ export const analyseAll = ({ brief, maps }) => new Map([['', { findings: analyse
 
 export function analyseMap(map, brief) {
   const findings = [];
-  const add = (level, rule, message, pages = []) => findings.push({ level, rule, message, pages });
+  const add = (level, rule, message, pages = [], more = {}) => findings.push({ level, rule, message, pages, ...more });
   const pages = new Map(map.pages.map((p) => [p.id, p]));
   const adj = adjacency(map);
   const name = (id) => pages.get(id)?.title ?? id;
@@ -192,7 +193,7 @@ export function analyseMap(map, brief) {
       if (!l.external && !pages.has(l.to)) add('error', 'broken-link', `"${l.label}" on ${p.title} goes to ${l.to}, which does not exist`, [p.id]);
       if (!l.label) add('error', 'no-label', `A link on ${p.title} to ${l.to} has no text`, [p.id]);
     }
-    if (p.unsure) add('info', 'unsure', `Not confirmed on ${p.title}: ${p.unsure}`, [p.id]);
+    if (p.unsure) add('info', 'unsure', `Not confirmed on ${p.title}, is it right? ${p.unsure}`, [p.id]);
     if (!p.summary) add('warn', 'no-summary', `${p.title} has no summary`, [p.id]);
     if (!dist.has(p.id)) add('warn', 'unreachable', `Nothing leads to ${p.title}`, [p.id]);
     if (!p.links.some((l) => l.to !== p.id) && p.end == null) add('warn', 'dead-end', `${p.title} leads nowhere`, [p.id]);
@@ -271,7 +272,7 @@ export function analyseMap(map, brief) {
   }
   // Goals and user types without a journey are reported below. A map that names its goals is a part on purpose.
   const unused = map.slice?.length ? [] : [...things].filter(([id]) => !map.pages.some((p) => p.item === id || p.collections.includes(id)));
-  if (unused.length) add('warn', 'unused-thing', `The brief has things that no page of this map shows or lists: ${unused.map(([, w]) => w.word).join(', ')}`);
+  if (unused.length) add('warn', 'unused-thing', `The brief has things that no page of this map shows or lists: ${unused.map(([, w]) => w.word).join(', ')}. Where do they belong, or are they not needed?`);
   if (map.pages.length > 12) add('info', 'big-map', `${map.pages.length} pages is a lot to take in at once: consider walking it in parts`);
 
   // Consistency: the things that drift as an app grows
@@ -366,7 +367,9 @@ export function analyseMap(map, brief) {
     const shortest = comparable ? shortestJourney(mine, j.steps, actions) : null;
     const { found: others, capped } = comparable ? otherJourneys(mine, j.steps, actions, clicks + 2) : { found: [], capped: false };
     if (shortest && shortest.length < j.steps.length) {
-      add('info', 'shortcut', `Journey ${label} takes ${clicks} clicks as intended, but ${shortest.length - 1} is possible: ${arrow(shortest)}`, shortest);
+      const fewest = shortest.length - 1;
+      const much = clicks - fewest > 1 && fewest <= clicks / 2;
+      add('info', 'shortcut', `Journey ${label} takes ${clicks} clicks as intended, but ${fewest} is possible: ${arrow(shortest)}${much ? '. Is the longer way needed?' : ''}`, shortest, { much });
     }
     // One person at a time: a journey can work for one user type and not yet for another.
     const works = Object.fromEntries((forUsers.length ? people.filter((u) => open(forUsers, u.id)) : people).map((u) => {
@@ -393,7 +396,7 @@ export function analyseMap(map, brief) {
     const needed = new Set(inScope.flatMap((g) => g.for));
     const present = new Set(inScope.flatMap((g) => g.users));
     const relevant = (c) => !map.slice?.length || (c.for.some((r) => needed.has(r)) && (!c.users.length || c.users.some((u) => present.has(u))));
-    for (const c of brief.capabilities) if (relevant(c) && !map.pages.some((p) => p.capabilities.includes(c.id))) add('warn', 'unplaced-capability', `${c.id} "${c.text}" is not on any page`);
+    for (const c of brief.capabilities) if (relevant(c) && !map.pages.some((p) => p.capabilities.includes(c.id))) add('warn', 'unplaced-capability', `${c.id} "${c.text}" is not on any page: where does it belong, or is it not needed?`);
   }
   const passed = map.pages.filter((p) => map.journeys.length && !onJourney.has(p.id));
   if (passed.length) add('info', 'off-journey', `No journey passes through ${passed.map((p) => p.title).join(', ')}. For each: which goal needs it, or can it go?`, passed.map((p) => p.id));
@@ -401,10 +404,13 @@ export function analyseMap(map, brief) {
     .filter((l) => !l.external && !l.global && pages.has(l.to) && l.to !== p.id && !used.has(`${p.id}>${l.to}`))
     .map((l) => ({ from: p.id, to: l.to, label: l.label })));
 
+  for (const j of journeys.filter((x) => x.otherCount)) add('info', 'other-ways', `${j.goal} has ${j.otherCount}${j.capped ? '+' : ''} other ways within ${j.clicks + 2} clicks`);
+  if (unintended.length) add('info', 'unused-links', `${unintended.length} links are used by no journey: ${unintended.slice(0, 8).map((l) => `"${l.label}" on ${name(l.from)}`).join(', ')}${unintended.length > 8 ? `, and ${unintended.length - 8} more` : ''}`);
+
   const done = new Set(map.pages.flatMap((p) => p.links.flatMap((l) => l.does)));
   for (const { thing, states } of brief?.lives ?? []) {
     const left = states.filter((s) => s.by.some((u) => people.some((x) => x.id === u)) && !done.has(s.id));
-    if (left.length) add('info', 'state-not-on-map', `Nobody can bring a ${thing} to ${left.map((s) => `"${s.text}"`).join(', ')} in this map${map.slice?.length ? ', which covers only a part' : ''}`);
+    if (left.length) add('info', 'state-not-on-map', `Nobody can bring a ${thing} to ${left.map((s) => `"${s.text}"`).join(', ')} in this map${map.slice?.length ? ', which covers only a part' : ': where does that happen?'}`, [], { part: !!map.slice?.length });
   }
   if (brief) findings.push(...goalFindings(map, brief, goalsOf(map, brief)));
 
@@ -413,7 +419,7 @@ export function analyseMap(map, brief) {
   const count = (level) => findings.filter((f) => f.level === level).length;
   const traced = journeys.filter((j) => j.ok);
   return {
-    entries, dist, adj, journeys, findings, unintended, users: perUser,
+    entries, dist, adj, journeys, findings: findings.map(withGroup), unintended, users: perUser,
     stats: {
       pages: map.pages.length,
       links: map.pages.reduce((n, p) => n + p.links.filter((l) => !l.global).length, 0),

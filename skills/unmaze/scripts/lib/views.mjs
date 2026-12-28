@@ -58,7 +58,7 @@ ${body.replaceAll('#tip', `#${tip}`)}</svg>`;
 /** Everything the views share: per page its icon, kind and people, and every link with the text to show. */
 function model({ map, a, brief, agreed, sees, site }) {
   const byId = new Map(map.pages.map((p) => [p.id, p]));
-  const problems = new Set(a.findings.filter((f) => f.level !== 'info').flatMap((f) => f.pages));
+  const problems = new Set(a.findings.filter((f) => f.group === 'fix').flatMap((f) => f.pages));
   const inNav = new Set(map.pages.flatMap((p) => p.links.filter((l) => l.global).map((l) => l.to)));
   const pages = new Map(map.pages.map((p) => {
     const word = wordOfPage(p, agreed), kind = kindOf(p, map, brief);
@@ -359,7 +359,7 @@ function goalsView(m, a, brief, sees, person) {
 
 const VIEWS = [
   ['clicks', 'Clicks', 'How many clicks away is each page?', 'Click a page to open it. Hover to see where it leads.',
-    'Each column is one click further from the nearest place where people come in. It does not show the order in which things happen, and there is no right number of columns. A solid line goes further in, a dashed line goes back or sideways. A thick border means the check has a warning about that page: see Findings.'],
+    'Each column is one click further from the nearest place where people come in. It does not show the order in which things happen, and there is no right number of columns. A solid line goes further in, a dashed line goes back or sideways. A thick border means there is something to fix on that page: see "To fix" under Details.'],
   ['network', 'Network', 'Which pages belong together?', 'Click a page or a line to see what the links say. Pages that link to each other, or are about the same thing, stand close together.',
     'An arrow shows which way a link goes; with a head on both ends it goes both ways. Left, right, up and down mean nothing here: only what is near what counts. A page in a corner with one line is easy to miss, and one with lines to everywhere is a crossroads.'],
   ['groups', 'Groups', 'Which parts of the app lean on each other?', 'Click a box or an arrow to see which pages and links are behind it.',

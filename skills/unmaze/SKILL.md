@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later. No packages to install and no internet access needed. Starting subagents is used when the agent can, and is optional.
 metadata:
   author: xblaauw
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Unmaze
@@ -94,7 +94,7 @@ Run it with Node 18 or later, from the user's project, as `node <skill-dir>/scri
 | `init` | Creates `unmaze/brief.html` to fill in |
 | `icons <words>` | Finds icons for the things and people, by English words |
 | `gaps [map]` | Lays people, things and what happens to them over each other, and asks about what is empty |
-| `check [map]` | Finds broken links, dead ends, gaps, naming drift, and routes you did not intend |
+| `check [map]` | Finds broken links, dead ends, gaps, naming drift, and routes you did not intend. Sorted into to fix, to decide and good to know |
 | `compare <a> <b>` | Shows what changing map a into b does to each user type |
 | `changes <a> <b>` | Lists what to change in the real system to get from map a to map b |
 | `quiz`, `pick` | Link test: agents who have not seen the map say which link they would take |
