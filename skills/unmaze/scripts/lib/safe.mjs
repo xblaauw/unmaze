@@ -18,10 +18,12 @@ function address(href) {
   return scheme == null || /^(https?|mailto|tel)$/i.test(scheme) ? to : '#';
 }
 
-function write(n) {
+function write(n, change) {
   if (typeof n === 'string') return esc(n);
   if (['title', 'script', 'style'].includes(n.tag)) return '';
-  const inside = n.children.map(write).join('');
+  const inside = n.children.map((c) => write(c, change)).join('');
+  const other = change?.(n, inside);
+  if (other != null) return other;
   if (!TAGS.has(n.tag)) return inside;
   let attrs = '';
   for (const [name, value] of Object.entries(n.attrs)) {
@@ -32,11 +34,11 @@ function write(n) {
   return `<${n.tag}${attrs}>${VOID.has(n.tag) ? '' : `${inside}</${n.tag}>`}`;
 }
 
-/** The language, title and body of a page. The links stay in the order in which the parser counts them. */
-export function clean(source) {
+/** The language, title and body of a page. The links stay in the order in which the parser counts them. `change` can give other HTML for an element, or alter its attributes. */
+export function clean(source, change) {
   const tree = parseHtml(source);
   const one = (tag) => all(tree, (n) => n.tag === tag)[0];
-  return { lang: esc(one('html')?.attrs.lang || 'en'), title: esc(text(one('title'))), html: (one('body') ?? tree).children.map(write).join('') };
+  return { lang: esc(one('html')?.attrs.lang || 'en'), title: esc(text(one('title'))), html: (one('body') ?? tree).children.map((c) => write(c, change)).join('') };
 }
 
 // And should something slip through: the browser only runs what carries this number, and sends nothing anywhere else.

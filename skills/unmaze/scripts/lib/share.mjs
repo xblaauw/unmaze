@@ -12,6 +12,8 @@ import { TYPES, isBinary, readZip, writeZip, wrong } from './zip.mjs';
 
 export const FORMAT = 2; // 2 can hold everything; what is made to go on with is still 1
 export const KINDS = ['result', 'work', 'everything'];
+/** Not a zip but loose files to send in a chat: see media.mjs. */
+export const MEDIA = 'media';
 export const DISCLAIMER = 'This holds everything we discussed about this unmaze. Be careful who you share it with: it can hold sensitive or secret information.';
 const HOME = 'https://github.com/xblaauw/unmaze';
 export const START = 'open-me.html';
@@ -79,10 +81,10 @@ unmaze/                to go on with: ${app ? 'the folder of the app, with every
 Made on ${date} with Unmaze ${version()}.
 `;
 
-/** The name says to people what it is. `open` never looks at it, only at what is inside. */
+/** The name says to people what it is. `open` never looks at it, only at what is inside. What goes to a chat is a folder, the others are a zip. */
 export function shareName(dir, { kind = 'work', author = '', version = null } = {}) {
   const app = appOf(dir) ? basename(appOf(dir)) : safeName(readUnmaze(dir).brief?.name ?? '', 'map');
-  return `${['unmaze', app, kind, version && kind !== 'everything' && number(version.n), author && safeName(author, '').slice(0, 30).replace(/-$/, '')].filter(Boolean).join('-')}.zip`;
+  return `${['unmaze', app, kind, version && kind !== 'everything' && number(version.n), author && safeName(author, '').slice(0, 30).replace(/-$/, '')].filter(Boolean).join('-')}${kind === MEDIA ? '' : '.zip'}`;
 }
 
 /** The copy to look at, of any unmaze folder: [path, text] pairs, with open-me.html on top. */

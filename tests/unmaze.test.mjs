@@ -1028,3 +1028,150 @@ test('a decision can begin with a minus, and an option that does not exist is st
   assert.match(run(root, 'keep', '--autor').stderr, /did not expect "--autor"/);
   assert.match(run(root, 'keep', '-5% off').stdout, /Kept as 004 -5% off/);
 });
+
+/** Stands in for a canvas: every letter is half as wide as it is high. Keeps what was written, and how low and how far to the right. */
+function paper() {
+  const seen = [];
+  const size = () => Number(ctx.font.match(/([\d.]+)px/)[1]);
+  const ctx = { font: '10px x', textAlign: 'left', measureText: (s) => ({ width: [...s].length * size() * 0.5 }), fillText(s, x, y) { const w = [...s].length * size() * 0.5; seen.push({ s, y, size: size(), left: ctx.textAlign === 'right' ? x - w : ctx.textAlign === 'center' ? x - w / 2 : x, right: ctx.textAlign === 'right' ? x : ctx.textAlign === 'center' ? x + w / 2 : x + w }); } };
+  for (const f of ['beginPath', 'moveTo', 'lineTo', 'arcTo', 'arc', 'closePath', 'fill', 'stroke', 'fillRect', 'save', 'restore', 'translate', 'scale']) ctx[f] = () => {};
+  return { ctx, look(sheet) { seen.length = 0; sheet.draw('1/1'); return [...seen]; } };
+}
+
+test('the pictures of a large app are legible, at most ten, and say what is left out', async () => {
+  globalThis.Path2D ??= class {};
+  const { compose, W, H } = await import('../skills/unmaze/scripts/ui/media.mjs');
+  const { speak } = await import('../skills/unmaze/scripts/lib/speak.mjs');
+  const n = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+  const long = 'Something about it that is long enough to need more than one line on a phone. And then there is more to say.';
+  const story = {
+    lang: 'en', say: speak('en'), app: 'Tool hire', purpose: long.repeat(4), people: n(3, (i) => ({ name: `Person${i}`, about: long, icon: null })), pages: 60, undrawn: ['Not there yet'],
+    words: n(20, (i) => ({ word: `Word${i}`, meaning: long, of: [], icon: { lines: 'M0 0' } })), parts: n(20, (i) => ({ name: `Part${i}`, icon: null, people: [0, 1, 2], pages: n(3, (k) => ({ title: `Page ${i} ${k}` })) })),
+    goals: n(12, (i) => ({ text: `Goal${i} that somebody has`, start: long, id: `G${i}`, people: [i === 11 ? 2 : i % 2], ways: [0, 1], steps: n(i === 1 ? 25 : 4, (k) => ({ title: `Step${i}-${k}`, about: long, holds: [long], by: k ? `Averyveryveryveryveryveryveryverylongwordonabutton ${k}` : null, icon: null })) })),
+  };
+  const { ctx, look } = paper(), { pictures, pages } = compose(ctx, story);
+  assert.equal(pictures.length, 10);
+  for (const [i, sheet] of [...pictures, ...pages].entries()) {
+    for (const t of look(sheet)) assert.ok(t.y < H - 10 && t.left >= 30 && t.right <= W - 20 && (t.size >= 28 || t.s.length === 1), `sheet ${i}: ${JSON.stringify(t)}`);
+  }
+  const text = (list) => list.map((s) => look(s).map((t) => t.s).join(' ')).join('\n'), short = text(pictures), all = text(pages);
+  assert.match(short, /Not in this picture: Word/);
+  assert.match(short, /pages in between/);
+  assert.match(short, /more goals are in the PDF/);
+  assert.match(short, /Not worked out yet: Not there yet/);
+  assert.match(short, /There is 1 other way/);
+  assert.match(short, /Goal11/, 'every kind of person has a goal among them');
+  assert.ok(all.includes('And then there is more to say.'), 'in the PDF people have their whole text');
+  assert.ok(!all.includes('…'), 'and nothing is cut in it');
+  const crowd = { ...story, people: n(9, (i) => ({ name: `Somebody with quite a long name ${i}`, about: long, icon: null })), parts: n(17, (i) => ({ name: `Part${i}`, icon: null, people: n(9, (k) => k), pages: [{ title: 'One' }, { title: 'Two' }] })), goals: [] }, many = compose(ctx, crowd);
+  for (const [i, sheet] of [...many.pictures, ...many.pages].entries()) {
+    const seen = look(sheet), rows = [...new Set(seen.filter((t) => t.s.length > 1).map((t) => t.y))].sort((a, b) => a - b);
+    assert.ok(seen.every((t) => t.y < H - 10 && t.right <= W - 20), `sheet ${i} of the crowd`);
+    assert.ok(rows.every((y, k) => !k || y - rows[k - 1] >= 24 || y - rows[k - 1] < 3), `lines of sheet ${i} do not touch: ${rows}`);
+  }
+  assert.match(look(many.pictures.at(-1)).map((t) => t.s).join(' '), /Not in this picture: Part[\s\S]*Not worked out yet/, 'also without a goal to look at');
+  for (const w of [...story.words.map((x) => x.word), ...story.goals.flatMap((g) => g.steps.map((s) => s.title)), ...story.parts.map((p) => p.name), 'Not there yet']) assert.ok(all.includes(w), `${w} is in the PDF`);
+});
+
+// The smallest thing that says it is a JPEG of 3 by 4.
+const JPEG = Buffer.from('ffd8ffc00011080004000303012200021101031101ffd9', 'hex');
+
+test('what goes in a chat: pictures, a PDF, one html file and a message, made with the browser that comes', async () => {
+  const { makeMedia } = await import('../skills/unmaze/scripts/lib/media.mjs');
+  const { dir } = library(), to = join(dirname(dir), 'unmaze-tool-library-media');
+  writeFileSync(join(dir, 'log.md'), 'We said: secret.');
+  let checks;
+  const open = (url) => { checks = (async () => {
+    const at = url.replace('localhost', '127.0.0.1'), origin = new URL(at).origin, post = (path, body, from = origin) => fetch(at + path, { method: 'POST', headers: { origin: from }, body }).then((r) => r.status);
+    const html = await (await fetch(at)).text();
+    const out = { html, key: (await fetch(`${origin}/`)).status, script: (await fetch(`${at}media.mjs`)).headers.get('content-type'), foreign: await post('1/picture/1', JPEG, 'https://example.com'), text: await post('1/picture/1', 'hello'), eleven: await post('1/picture/11', JPEG), early: await post('1/done', '{}'), stranger: await post('7/picture/1', JPEG) };
+    // The same address in a second tab: neither of them ends the other.
+    out.second = [(await fetch(at)).status, await post('2/picture/1', JPEG), await post('2/failed', 'no')];
+    out.fine = [await post('1/picture/1', JPEG), await post('1/picture/2', JPEG), await post('1/page/1', JPEG)];
+    out.twice = await post('1/picture/1', JPEG);
+    out.done = await post('1/done', '{}');
+    return out;
+  })(); };
+  const m = await makeMedia(dir, to, { author: 'Kim', open });
+  const { html: asked, script, ...status } = await checks;
+  assert.deepEqual(status, { key: 404, foreign: 403, text: 415, eleven: 400, early: 400, stranger: 404, second: [200, 200, 200], fine: [200, 200, 200], twice: 400, done: 200 });
+  assert.match(asked, /Content-Security-Policy/);
+  assert.match(script, /javascript/);
+  assert.doesNotMatch(asked, /secret|Tools go missing\./);
+  assert.equal(m.problem, null);
+  assert.deepEqual(readdirSync(to).sort(), ['message.txt', 'tool-library-01.jpg', 'tool-library-02.jpg', 'tool-library.html', 'tool-library.pdf']);
+
+  const pdf = readFileSync(join(to, 'tool-library.pdf')).toString('latin1');
+  const start = Number(pdf.match(/startxref\n(\d+)/)[1]), offsets = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n /gm)].map((x) => Number(x[1]));
+  offsets.forEach((at, i) => assert.ok(pdf.startsWith(`${i + 1} 0 obj`, at), `object ${i + 1} is where the PDF says`));
+  assert.match(pdf, /\/Count 1\/[\s\S]*\/Width 3\/Height 4\//);
+
+  const html = readFileSync(join(to, 'tool-library.html'), 'utf8'), ids = [...html.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
+  assert.equal(new Set(ids).size, ids.length, 'no id twice');
+  for (const [, to2] of html.matchAll(/<a [^>]*href="([^"]*)"/g)) assert.ok(to2.startsWith('#') && ids.includes(to2.slice(1)), `${to2} is in the file`);
+  assert.doesNotMatch(html, /(?:src|href)="(?!#|data:)|secret|Tools go missing\.|url\(|@import/, 'nothing from outside, and not the idea or the log');
+  assert.match(html, /default-src 'none'; script-src 'nonce-/);
+  assert.match(html, /<section id="p1"><h1>[\s\S]*Take back loan/, 'the pages are there without scripts');
+  assert.match(readFileSync(join(to, 'message.txt'), 'utf8'), /^Tool library\n\nTools stop going missing\.[\s\S]*pictures[\s\S]*save tool-library\.html/);
+});
+
+test('two kinds of people with their own way to a goal each get their own path, and one that is missing is told', async () => {
+  const { storyOf } = await import('../skills/unmaze/scripts/lib/story.mjs');
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { phonePage } = await import('../skills/unmaze/scripts/lib/phone.mjs');
+  const dir = join(mkdtempSync(join(tmpdir(), 'unmaze-ways-')), 'unmaze'), map = join(dir, 'maps', 'one');
+  mkdirSync(map, { recursive: true });
+  const people = '<dl id="users"><dt id="clerk">Clerk</dt><dd>At the counter.</dd><dt id="member">Member</dt><dd>Hires.</dd><dt id="boss">Boss</dt><dd>Owns it.</dd></dl>';
+  writeFileSync(join(dir, 'brief.html'), `<!doctype html><html lang="ar"><body><h1>Con</h1><p id="purpose">${'word '.repeat(300)}</p>${people}<ul id="goals"><li id="G1" data-users="clerk member boss">Extend a booking</li></ul></body></html>`);
+  const put = (file, title, links, who = '') => writeFileSync(join(map, file), `<!doctype html><html lang="en"><head>${who && `<meta name="unmaze:users" content="${who}">`}</head><body><h1>${title}</h1><p>About it.</p><ul>${links}</ul></body></html>`);
+  put('index.html', 'Home', '<li><a href="mine.html" data-users="member">My booking</a></li><li><a href="all.html" data-users="clerk">All bookings</a></li>');
+  put('mine.html', 'Mine', '<li><a href="done.html">Extend</a></li>', 'member');
+  put('all.html', 'All', '<li><a href="done.html">Extend for member</a></li>', 'clerk');
+  put('done.html', 'Extended', '');
+  const way = (who, page) => `<section data-goal="G1" data-users="${who}"><h2>w</h2><ol><li><a href="index.html">a</a></li><li><a href="${page}">b</a></li><li><a href="done.html">c</a></li></ol></section>`;
+  writeFileSync(join(map, '_journeys.html'), `<!doctype html><html lang="en"><body><h1>One</h1>${way('member', 'mine.html')}${way('clerk', 'all.html')}</body></html>`);
+  const unmaze = readUnmaze(dir), story = storyOf(unmaze);
+  assert.deepEqual(story.goals.map((g) => [g.people, g.steps[1].by]), [[[0], 'All bookings'], [[1], 'My booking']]);
+  assert.deepEqual(story.undrawn, ['Extend a booking (Boss)']);
+  const html = phonePage(unmaze, unmaze.maps[0], story);
+  assert.match(html, /"who":\[0\],"steps":\[[^\]]*"by":"All bookings"/);
+  assert.match(html, /<html lang="ar" dir="rtl">/);
+  assert.match(html, /section:target \{ display: block !important/, 'without scripts a page of somebody else still opens');
+  const { makeMedia } = await import('../skills/unmaze/scripts/lib/media.mjs');
+  const m = await makeMedia(dir, join(dirname(dir), 'x'), { wait: 50 });
+  assert.deepEqual(m.files.map(([f]) => f), ['con-app.html', 'message.txt'], 'a name that Windows can keep');
+  assert.ok(m.message.length < 1000);
+});
+
+test('without a browser there is still an html file and a message, and nothing is written over', async () => {
+  const { makeMedia } = await import('../skills/unmaze/scripts/lib/media.mjs');
+  const { dir } = library(), to = join(dirname(dir), 'for-the-chat');
+  edit(join(dir, 'brief.html'), ['<html lang="en">', '<html lang="nl">']);
+  const m = await makeMedia(dir, to, { wait: 50 });
+  assert.match(m.problem, /no browser opened/);
+  assert.deepEqual(readdirSync(to).sort(), ['message.txt', 'tool-library.html']);
+  assert.match(m.message, /Dit is een schets/);
+  assert.doesNotMatch(m.message, /plaatjes|pdf/, 'it does not promise what is not there');
+  const failing = (url) => { const at = url.replace('localhost', '127.0.0.1'); fetch(at).then(() => fetch(`${at}1/failed`, { method: 'POST', headers: { origin: new URL(at).origin }, body: 'this browser cannot' })); };
+  const again = await makeMedia(dir, to, { open: failing });
+  assert.equal(again.folder, `${to}-2`);
+  assert.equal(again.problem, 'this browser cannot');
+});
+
+test('a hostile page runs nothing in the html file for a phone', async () => {
+  const { makeMedia } = await import('../skills/unmaze/scripts/lib/media.mjs');
+  const { dir, map } = library();
+  writeFileSync(join(map, 'loans.html'), page('Loans</script><script>bad()</script>', '<p onclick="bad()">Every loan.<img src="https://example.com/x.png"></p><ul><li><a href="javascript:bad()">One</a> <a href="https://example.com">Two</a> <a href="loan.html" data-users=\'"><b onfocus="bad()\'>Three</a></li></ul><script>bad()</script>'));
+  const { folder } = await makeMedia(dir, join(dirname(dir), 'x'), { wait: 50 }), html = readFileSync(join(folder, 'tool-library.html'), 'utf8');
+  assert.doesNotMatch(html, /bad\(\)|example\.com|<img/);
+});
+
+test('media follows the rules of the other kinds: a kept version, its number and its maker', async () => {
+  const { shareName } = await import('../skills/unmaze/scripts/lib/share.mjs');
+  const { dir } = decided(), out = run(dir, 'share', '--kind', 'media', '--no-open');
+  assert.equal(out.status, 2);
+  assert.match(out.stderr, /not kept as a version yet/);
+  assert.equal(shareName(dir, { kind: 'media', author: 'Kim', version: { n: 3 } }), 'unmaze-tool-library-media-003-kim');
+  assert.match(run(dir, 'share', '--kind', 'media', '--replace').stderr, /always makes a new folder/);
+  assert.match(run(dir, 'share', '--kind', 'film').stderr, /result, work, everything, media/);
+});
