@@ -20,7 +20,7 @@ A goal is met when something is true, not when a certain route was taken. Put th
 - `data-start`: where the person is in their life, and what they know. Never use the words on your links: that gives the answer away.
 - `data-done`: what must have happened. Any one of these counts. The action that does it carries the same word: `<a data-kind="action" data-does="approved">`.
 - `data-needs`: what they must have seen before they do it. The line that shows it carries the same word: `<li data-shows="stock">`. Without `data-done`, the goal is to find these things out.
-- The line that tells people it worked: `<p data-confirms="approved">Approved. It ships today.</p>`
+- The line that tells people it worked: `<li data-confirms="approved">Message after approving: the request is approved, and when it ships</li>`
 
 Ask the user two things about each goal, since only they know: **is this situation real, and is this what success means?** Add what someone deserves to know before they commit. They can answer that without pretending to be new.
 
@@ -33,7 +33,7 @@ Once agreed, the goals are fixed. Never change a goal to make a map pass.
 | The goal cannot be reached, by anyone or by one user type | `check` |
 | Deciding without having seen what matters | `check` |
 | Nothing says that it worked | `check` |
-| Links that look alike and lead to different places, two links to one place, vague links | `check`, then the link test |
+| Links that look alike and lead to different places, two links to one place, vague links, links and buttons that do not name the thing | `check`, then the link test |
 | It only works under a condition, and nothing says what happens otherwise | `check` |
 | Dead ends, pages nobody can find, one name for two things | `check` |
 | The right link does not look like the right link | link test |
@@ -68,7 +68,7 @@ Start four fresh agents for each version of the map, on a small, fast model, all
 2. **Keep something back.** With four goals or more, leave one out of the link tests until the end. With fewer, the rehearsal at the end is the only independent test, so do not skip it.
 3. **Test the map as it is**, then run `improve <map>`. It lists the weakest places first.
 4. **Take the worst one.** Say in one sentence what goes wrong there and why. If you cannot, do not change anything.
-5. **Copy the map** to `<map>-try` and make the smallest change that could fix it. Try them in this order: rename a link, add what is missing to the page, add a link, change the order, split or merge pages. A new link makes every page it is on a little harder, so prefer a better name.
+5. **Copy the map** to `<map>-try` and make the smallest change that could fix it. Try them in this order: rename a link in the agreed words, add what is missing to the page, add a link, change the order, split or merge pages. A new link makes every page it is on a little harder, so prefer a better name.
 6. **Test the copy** on the goals it touches, since only pages that changed are compared. Then run `versus <map> <map>-try`. It compares goal by goal and says what to do:
    - KEEP: the copy replaces the map.
    - DO NOT KEEP: something else got worse. Throw it away.
@@ -79,7 +79,7 @@ Start four fresh agents for each version of the map, on a small, fast model, all
 
 Several unrelated fixes from `check` can go in at once. For fixes that need agents, change one thing at a time, or you will not know what helped.
 
-**Do not write for the test.** A link that repeats the words of the goal will always win with agents, and may mean nothing to people. `versus` warns about it. Name what is behind the link instead.
+**Do not write for the test.** A link that repeats the words of the goal will always win with agents, and may mean nothing to people. `versus` warns about it. Name the thing behind the link instead.
 
 Leave only the winning map in `maps/`. Record each round in `log.md`: what went wrong, what you changed, the counts, and whether you kept it.
 

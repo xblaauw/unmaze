@@ -1,6 +1,7 @@
 // What it means to reach a goal, whatever the route. A goal is reached by doing something (data-done),
 // or by having seen something (data-needs without data-done). Without either, its journeys decide.
 import { access, actionsOf } from './analyse.mjs';
+import { agreedWords, says, smallWords, tokens, wordsIn } from './words.mjs';
 
 export const isFormal = (goal) => !!(goal?.done?.length || goal?.needs?.length);
 
@@ -111,13 +112,18 @@ export function goalFindings(map, brief, goals) {
   const does = new Set(map.pages.flatMap((p) => p.links.flatMap((l) => l.does)));
   const shows = new Set(map.pages.flatMap((p) => p.shows.flatMap((s) => s.ids)));
 
+  const agreed = agreedWords(brief);
+  const named = new Set(agreed.flatMap((w) => tokens(w.word)).map(core));
+  const small = smallWords([...agreed.map((w) => w.meaning), ...(brief?.goals ?? []).flatMap((g) => [g.text, g.start ?? '']), ...map.pages.flatMap((p) => [p.summary, ...p.contains, ...p.links.filter((l) => !l.global).map((l) => l.label)])]);
+  const telling = (text) => new Set(core(tokens(text).filter((w) => named.has(core(w)) || !small(w)).join(' ')).split(' ').filter((w) => w && !/^\d+$/.test(w)));
+
   for (const goal of goals) {
-    // A situation that uses the words on the links gives the answer away.
-    const told = new Set(core(goal.start ?? '').split(' '));
+    // A situation that uses the words on the links gives the answer away. The agreed words alone do not: they are everywhere.
+    const told = telling(goal.start ?? '');
     const given = [...new Set(map.pages.flatMap((p) => p.links.map((l) => l.label)))].filter((l) => {
-      const own = core(l).split(' ').filter((w) => !/^\d+$/.test(w));
-      const same = own.filter((w) => told.has(w)).length;
-      return same > 1 && same >= own.length / 2;
+      const own = [...telling(l)];
+      const same = own.filter((w) => told.has(w));
+      return same.length > 1 && same.length >= own.length / 2 && same.some((w) => !named.has(w));
     });
     if (given.length) add('warn', 'gives-away', `The situation of ${goal.id} uses the text of a link: ${given.map((l) => `"${l}"`).join(', ')}. Say it as someone would who has never seen the app`, []);
     if (!isFormal(goal)) { add('info', 'no-finish', `${goal.id} "${goal.text}" does not say when it is reached (data-done or data-needs), so only its journeys count`, []); continue; }
@@ -149,11 +155,20 @@ export function goalFindings(map, brief, goals) {
         if (!told) add('warn', 'no-confirmation', `After "${l.label}" on ${p.title}, ${target.title} does not say that it worked${l.does.some((d) => answers.has(d)) ? '' : ' (data-confirms)'}`, [p.id, l.to], u);
       }
       const doors = new Map();
-      for (const l of links.filter((x) => x.kind === 'go' && x.to !== p.id)) doors.set(l.to, new Set([...(doors.get(l.to) ?? []), l.label]));
+      // The text names the thing and says which are meant, or of what: that is not a second door.
+      const narrowed = (l) => {
+        const target = map.pages.find((x) => x.id === l.to);
+        const its = agreed.filter((w) => w.id && (w.id === target.item || target.collections.includes(w.id)));
+        return its.length && (l.label.toLowerCase().includes(target.title.toLowerCase()) || its.some((w) => says(l.label, w))) && core(l.label) !== core(target.title);
+      };
+      for (const l of links.filter((x) => x.kind === 'go' && x.to !== p.id && !narrowed(x))) doors.set(l.to, new Set([...(doors.get(l.to) ?? []), l.label]));
       for (const labels of doors.values()) if (labels.size > 1) add(p.collections.length || p.id === 'index.html' ? 'warn' : 'info', 'two-doors', `On ${p.title}, ${[...labels].map((x) => `"${x}"`).join(' and ')} lead to the same page`, [p.id], u);
       const byCore = new Map();
-      for (const l of links) { const k = core(l.label); if (k) byCore.set(k, [...(byCore.get(k) ?? []), l]); }
-      for (const same of byCore.values()) {
+      for (const l of links) { const k = core(l.label) && `${core(l.label)}|${wordsIn(l.label, agreed)[0]?.word ?? ''}`; if (k) byCore.set(k, [...(byCore.get(k) ?? []), l]); }
+      const about = (l) => map.pages.find((x) => x.id === l.to);
+      for (const group of byCore.values()) {
+        // "Loans" and "Loan" are the list and one from it, which is what people expect.
+        const same = group.filter((l) => !about(l).item || !group.some((o) => o.to !== l.to && about(o).collections.includes(about(l).item)));
         const labels = [...new Set(same.map((l) => l.label))];
         if (labels.length > 1 && new Set(same.map((l) => l.to)).size > 1) add(p.collections.length || p.id === 'index.html' ? 'warn' : 'info', 'look-alike', `On ${p.title}, ${labels.map((x) => `"${x}"`).join(' and ')} look alike but lead to different pages`, [p.id], u);
       }

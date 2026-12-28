@@ -4,7 +4,7 @@ import { readFileSync, appendFileSync, mkdirSync, existsSync, cpSync } from 'nod
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readUnmaze } from './parse.mjs';
-import { analyseMap, analyseBrief } from './analyse.mjs';
+import { analyseAll } from './analyse.mjs';
 import { overview, page } from './render.mjs';
 
 const UI = fileURLToPath(new URL('../ui/', import.meta.url));
@@ -65,8 +65,7 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
 
       const unmaze = readUnmaze(dir); // read every time, so edits show on reload
       if (pathname === '/') {
-        const results = new Map([['', { findings: analyseBrief(unmaze.brief) }], ...unmaze.maps.map((m) => [m.name, analyseMap(m, unmaze.brief)])]);
-        return send(200, overview(unmaze, results, searchParams.get('map')));
+        return send(200, overview(unmaze, analyseAll(unmaze), searchParams.get('map')));
       }
       // Only names found on disk are served, so a path cannot leave the folder.
       const m = pathname.match(/^\/m\/([^/]+)\/([^/]+)$/);
