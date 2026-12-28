@@ -59,7 +59,7 @@ ${body.replaceAll('#tip', `#${tip}`)}</svg>`;
 };
 
 /** Everything the views share: per page its icon, kind and people, and every link with the text to show. */
-function model({ map, a, brief, agreed, sees, site }) {
+export function model({ map, a, brief, agreed, sees, site }) {
   const byId = new Map(map.pages.map((p) => [p.id, p]));
   const problems = new Set(a.findings.filter((f) => f.group === 'fix').flatMap((f) => f.pages));
   const inNav = new Set(map.pages.flatMap((p) => p.links.filter((l) => l.global).map((l) => l.to)));

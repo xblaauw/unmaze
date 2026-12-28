@@ -11,6 +11,9 @@ const icons = () => (set ??= new Map(brotliDecompressSync(readFileSync(new URL('
 
 export const hasIcon = (name) => icons().has(name);
 
+/** The lines of the icon of an agreed word, for what is not drawn as SVG. Null when it has none. */
+export const iconOf = (word) => { const { lines, filled } = (word?.icon && icons().get(word.icon)) || {}; return lines || filled ? { lines, filled } : null; };
+
 /** Names of icons for some English words, the best first. */
 export function findIcons(query, limit = 12) {
   const wanted = tokens(query);

@@ -18,7 +18,9 @@ import { findIcons } from './lib/icons.mjs';
 import { gaps, gapsText } from './lib/gaps.mjs';
 import { nextStep } from './lib/next.mjs';
 import { startServer, walkRunning } from './lib/server.mjs';
-import { DISCLAIMER, KINDS, aboutOf, pack, shareName, versionToShare } from './lib/share.mjs';
+import { DISCLAIMER, KINDS, MEDIA, aboutOf, pack, shareName, versionToShare } from './lib/share.mjs';
+import { makeMedia } from './lib/media.mjs';
+import { LANGUAGES } from './lib/speak.mjs';
 import { open as openZip } from './lib/receive.mjs';
 
 const HELP = `unmaze: agree on the flow of an app before building it
@@ -61,6 +63,9 @@ const HELP = `unmaze: agree on the flow of an app before building it
                            --kind everything: all versions, walks, tests and conversations with the agent
                              --talks <file or folder> adds conversations, and can be repeated.
                              Those of Claude Code about this app are found without it
+                           --kind media: no zip but a folder to send in a chat, to somebody on a phone without
+                             Unmaze: pictures, a PDF, one html file to click through and a message.
+                             It opens your browser for a moment, to draw the pictures
   unmaze open <file.zip>   Open such a zip in the unmaze folder. A new app gets its own folder, a new version
                            is placed beside the others. Nothing that was made here is changed
 
@@ -69,7 +74,8 @@ const HELP = `unmaze: agree on the flow of an app before building it
   --json          Machine-readable output, for check, compare, changes and graph
   --port <n>      First port to try, for walk (default: 4747). For upgrade and open: where to look
                   for a running walk
-  --no-open       Do not open the browser, for walk`;
+  --no-open       Do not open the browser, for walk and share --kind media. Any browser can then open the
+                  address that is printed`;
 
 function fail(message) {
   console.error(`unmaze: ${message}`);
@@ -137,6 +143,25 @@ function chooseTwo() {
   if (!second) fail(`name two maps: unmaze ${command} <before> <after>`);
   const unmaze = load();
   return { unmaze, before: choose(unmaze, target)[0], after: choose(unmaze, second)[0] };
+}
+
+function browse(url) {
+  const [cmd, ...rest] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] ?? ['xdg-open'];
+  spawn(cmd, [...rest, url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+}
+/** For somebody who only has a chat app: loose files in a folder. `v` is the version, when there are versions. */
+async function shareMedia(v, by) {
+  const to = target ? resolve(target.replace(/\.zip$/i, '')) : join(dirname(outerOf(dir)), shareName(dir, { kind: MEDIA, author: by, version: v }));
+  const m = await makeMedia(v?.dir ?? dir, to, { version: v?.n ?? null, author: by, kept: v?.kept, open: (url) => {
+    console.log(noOpen ? `Open this address in any browser, within a minute: ${url}` : `Your browser opens for a moment, to draw the pictures: ${url}`);
+    if (!noOpen) browse(url);
+  } }).catch((err) => fail(err.message));
+  const kb = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`), { story: s } = m;
+  const out = [`Wrote ${m.folder}, kind: media${v ? `, of version ${versionName(v)}` : ''}:`, ...m.files.map(([f, n]) => `  ${f} (${kb(n)}${f.endsWith('.pdf') ? `, ${count(m.sheets, 'page')}` : ''})`),
+    `Inside: purpose, people, words, ${count(new Set(s.goals.map((g) => g.id)).size, 'goal')} and ${count(s.pages, 'page')} of the map ${s.map.name}${m.others.length ? `, not the maps ${m.others.join(', ')}` : ''}${by ? `, and the name ${by}` : ''}. Not inside: idea, log, walks, tests, conversations.`];
+  if (m.problem) out.push(`NO PICTURES AND NO PDF: ${m.problem}. The html file and the message are complete without them. To try again: the same command with --no-open, and open the address it prints in a browser on this computer. It makes a new folder.`);
+  if (!m.spoken) out.push(`The fixed words are in English: they exist in ${LANGUAGES.join(', ')}, and the brief is in "${s.lang}". Write message.txt in that language before the user sends it.`);
+  console.log(`${out.join('\n')}\n\nThe message to send with it, also in message.txt:\n\n${m.message}`);
 }
 
 const commands = {
@@ -318,18 +343,20 @@ From now on, keep a version after every decision: unmaze keep "<the decision>"`)
     console.log((every ? files : files.slice(-1)).map((f) => describe(f, trace)).join('\n\n---\n\n'));
   },
 
-  share() {
+  async share() {
     load();
     const wrong = without.find((x) => !['idea', 'log'].includes(x));
     if (wrong != null) fail(`--without can leave out idea and log, not "${wrong}"`);
     const what = kind ?? 'work';
-    if (!KINDS.includes(what)) fail(`--kind is ${KINDS.join(', ')}, not "${what}"`);
+    if (![...KINDS, MEDIA].includes(what)) fail(`--kind is ${[...KINDS, MEDIA].join(', ')}, not "${what}"`);
+    if (replace && what === MEDIA) fail('--replace does not go with --kind media, which always makes a new folder');
     if (without.length && what !== 'work') fail('--without only goes with --kind work');
     if (talks.length && what !== 'everything') fail('--talks only goes with --kind everything');
     if (version != null && (what === 'everything' || !appOf(dir))) fail(appOf(dir) ? '--version does not go with --kind everything, which holds them all' : 'this folder has the layout of before, which has no versions. Run first: unmaze upgrade');
     // In the layout with versions a zip is made of a kept one. A version keeps the name of its maker, also when somebody else passes it on.
     const v = appOf(dir) ? orFail(() => versionToShare(dir, version, what === 'everything')) : null;
     const me = author || authorOf(dir) || '', by = !v || what === 'everything' ? me : v.author ?? (v.received ? '' : me);
+    if (what === MEDIA) return shareMedia(v, by);
     const file = target ? resolve(target.endsWith('.zip') ? target : `${target}.zip`) : join(dirname(outerOf(dir)), shareName(dir, { kind: what, author: by, version: v }));
     const old = existsSync(file);
     if (old && !replace) fail(`${file} exists already. Give another name, or add --replace to write over it`);
@@ -422,8 +449,7 @@ From now on, keep a version after every decision: unmaze keep "<the decision>"`)
       process.on(signal, () => (s.hasEvents() ? finish(s.file) : process.exit(0)));
     }
     if (noOpen) return;
-    const [cmd, ...rest] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] ?? ['xdg-open'];
-    spawn(cmd, [...rest, s.url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+    browse(s.url);
   },
 };
 
