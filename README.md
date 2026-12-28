@@ -26,13 +26,13 @@ Ask your agent for it, in your own words:
 
 It also works on an app that exists: it draws the part you want to change as it is today, changes the drawing with you, and ends with a list of what to change in the app.
 
-What you get is a folder `unmaze/` in your project, with a short brief and the approved map. The next step, a design skill or the build, starts from those.
+What you get is a folder `unmaze/` in your project, with a short brief, one agreed word for each thing, and the approved map. The next step, a design skill or the build, starts from those.
 
 ## What it does
 
 1. **Pour it out.** You tell everything, in any order.
 2. **From the ground up.** Why, people, things, life, jobs: one at a time, each with its own yes.
-3. **The brief.** Requirements, words, and goals that can be checked.
+3. **The brief.** Requirements, words with their icons, and goals that can be checked.
 4. **The map.** The whole brief, as plain linked pages.
 5. **Improve.** Agents who have never seen it try to find their way, and the weakest place is fixed.
 6. **The walk.** You try it in the browser and leave notes.
@@ -43,13 +43,24 @@ The hard part of all this is seeing what is *missing*. The tool that comes with 
 
 Step 5 works best when your agent can start subagents. Without them, the skill says that nobody new has tried the map, and goes on.
 
+## Share it
+
+Ask your agent to share the map. It makes one zip that you can send to anybody:
+
+- **To look at:** unzip it and double-click `open-me.html`. The whole map opens in the browser, with every view and page, and goals to walk. No installation, no server, no internet.
+- **To go on with:** in an agent that has this skill, `/unmaze shared.zip`. It picks up where you were.
+
+The zip holds the brief, the maps, your idea and the log of the conversation. The last two are in your own words, and can be left out. Tests, clicks and notes are never in it.
+
+A zip from somebody else is checked before anything is written: only the files that belong in it, and never over your own work. Scripts in its pages do not run when you walk it.
+
 ## What it does not do
 
 It does not design how things look, choose technology or write app code. It is not meant for landing pages or tools with one screen. And agents who try a map are not people: they show where a map is unclear, never how many people will succeed. What it is based on, and how strong that is, is in [evidence.md](skills/unmaze/reference/evidence.md).
 
 ## Privacy
 
-Everything stays on your computer. `walk` serves the map on localhost only and writes your clicks and notes to `unmaze/feedback/` in your project. Look at that folder before you publish a project.
+Everything stays on your computer. `walk` serves the map on localhost only and writes your clicks and notes to `unmaze/feedback/` in your project. Look at that folder before you publish a project. Nothing is sent when you share: you get a file, and decide yourself who receives it.
 
 ## Development
 
@@ -59,4 +70,4 @@ node --test tests/*.test.mjs
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The icons are from [Tabler Icons](https://tabler.io/icons), also [MIT](skills/unmaze/scripts/icons/LICENSE).

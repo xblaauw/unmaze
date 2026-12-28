@@ -13,9 +13,13 @@ const REPAIR = {
   'never-shown': 'Show it on the page where they decide.',
   'blind-decision': 'Put what they need next to the button, not behind a link.',
   'no-confirmation': 'Say on that page what happened and what comes next.',
-  'look-alike': 'Name the link by what is behind it, with an example, or drop one of them.',
-  'two-doors': 'One is enough: people wonder what the difference is.',
+  'look-alike': 'Name the thing or page each one goes to, and the relation if that is the difference. Or drop one of them.',
+  'two-doors': 'One is enough, unless they show different ones: then name the relation.',
   'vague-label': 'Name what is behind it.',
+  'title-word': 'Call the page by the agreed word, or settle with the user that another word is better.',
+  'link-word': 'Name the thing it goes to, and the relation where needed. An example belongs in the brief or the log.',
+  'button-word': 'Name the thing: "Approve invoice", not "Approve".',
+  'text-word': 'Say in its text which thing it is about, or for whom. If the word is there in a form the tool does not know, add that form to data-many.',
   unreachable: 'Link to it from where it is needed, or drop the page.',
   'dead-end': 'Give the next step, or a way back.',
   'label-drift': 'One label, one destination.',
@@ -54,7 +58,7 @@ export function weakSpots(unmaze, map) {
       text: [
         `${say.page(p.page)}, for ${say.goal(p.goal)}${say.user(p.users) ? ` as ${say.user(p.users)}` : ''}: ${count(t.right, t.total)} took the shortest way ("${right}")${taken ? `; others: ${taken}` : ''}. Unclear to ${count(t.unclear, t.total)}`,
         ...doubts.map((a) => `> ${a.label ? `"${a.label}"` : 'gave up'}, clear: ${a.clear}. ${a.why}`),
-        t.lost ? 'Try: say on the right link what is behind it, with an example. Or let the link they chose lead there.'
+        t.lost ? 'Try: name on the right link the thing or page it goes to, and the relation if there is one. Or let the link they chose lead there.'
           : t.detour ? 'They still get there. Only worth changing if it costs nothing.' : 'They chose right but were not sure. Read why.',
       ],
     });

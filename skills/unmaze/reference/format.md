@@ -1,6 +1,6 @@
 # File format
 
-Plain HTML that opens in any browser without the tool. No styles, no scripts. Close your tags.
+Plain HTML that opens in any browser without the tool. No styles, scripts, forms or pictures: `walk` and `share` leave them out. Close your tags. Name maps and pages with letters, digits and hyphens, so that the files work on every computer.
 
 ## brief.html
 
@@ -10,11 +10,11 @@ Plain HTML that opens in any browser without the tool. No styles, no scripts. Cl
 |---|---|
 | `<p id="purpose">` | One or two sentences |
 | `<p id="system">` | The design system, and why |
-| `<dl id="users">` | `<dt id="owner">Owner</dt><dd>Who they are, how often they come</dd>` |
+| `<dl id="users">` | `<dt id="owner" data-icon="user">Owner</dt><dd>Who they are, how often they come</dd>`. The icon is optional: a name that `icons` found |
 | `<ul id="requirements">` | `<li id="R1">` |
 | `<ul id="capabilities">` | `<li id="C1" data-for="R1 R2">`, with the requirements it serves. Add `data-users` when only some user types use it |
 | `<ul id="goals">` | `<li id="G1" data-users="owner partner" data-for="R1">`, in the user's words. List every user type that shares the goal. Add `data-start`, `data-done` and `data-needs`, so that it can be checked: see [5-improve.md](../steps/5-improve.md) |
-| `<dl id="words">` | `<dt data-not="bill, receipt">Invoice</dt><dd>What it means</dd>`. The check finds titles and labels that use a `data-not` word. For a thing with pages of its own, add an id and what it belongs to: `<dt id="invoice" data-of="customer">`. When a thing is also a user type, the id is taken: write `<dt data-thing="customer">` instead |
+| `<dl id="words">` | `<dt data-not="bill, receipt" data-icon="file-invoice">Invoice</dt><dd>What it means</dd>`. The meaning is shown wherever the word is used. The check finds titles, labels and text that use a `data-not` word. It knows a word only as a word of its own: "Toolbar" does not say "Tool". If the word for several is irregular, or your language writes words together, add those forms: `data-many="people"`. For a thing with pages of its own, add an id and what it belongs to: `<dt id="invoice" data-of="customer">`. "Belongs to" too vague? Name it, in the same order as `data-of`: `data-of="customer job" data-of-as="sent to, bills"`. When a thing is also a user type, the id is taken: write `<dt data-thing="customer">` instead, and give it its icon in one of the two places |
 | `<ol data-life="loan">` | What happens to a thing: `<li id="returned" data-by="volunteer">Returned</li>` for each state, with who brings it about: user ids, `outside` or `time`. Goals and actions use these ids in `data-done` and `data-does` |
 | `<ul id="parked">` | Ideas for pages, features and looks that came up early, kept until their turn |
 | `<ul id="fixed">` | Fixed points: the parts of the structure that new features fit into |
@@ -49,11 +49,12 @@ Once a map is approved, add `<meta name="unmaze:accepted" content="map-name">` t
 <ul class="contains">
   <li>Status and amount due</li>
   <li>Lines and total</li>
+  <li data-confirms="invoice-saved">Message after saving: the invoice is saved, and not sent yet</li>
 </ul>
-<h2>Goes to</h2>
+<h2>Where you can go</h2>
 <ul>
-  <li><a href="invoice-send.html" data-kind="action">Send</a></li>
-  <li><a href="customer.html">Customer</a></li>
+  <li><a href="invoice-sent.html" data-kind="action" data-does="invoice-sent">Send invoice</a></li>
+  <li><a href="customer.html">Customer of this invoice</a></li>
 </ul>
 </body>
 </html>
@@ -61,9 +62,11 @@ Once a map is approved, add `<meta name="unmaze:accepted" content="map-name">` t
 
 All pages of a map sit in one folder, with no subfolders. The file name is the page's identity, so pick it well: links, journeys and feedback all refer to it.
 
-**The title is the kind of page**, in the words of the brief: `Invoice`, not `Invoice 2041, Jansen`. The diagram shows titles. An example belongs inside the page.
+**The title is the kind of page**, in the words of the brief: `Invoice`, not `Invoice 2041, Jansen`.
 
-**Keep it short.** One or two sentences, at most six things it contains, and its links. If it needs more, it may be two pages.
+**Every page has the same three parts:** what it is, in one or two sentences; what is on it, at most six things; and where you can go. If it needs more, it may be two pages.
+
+**Describe, never imitate.** No examples, names or numbers, and no text as the app would print it: next to an explanation nobody can tell which is which. Describe a message by when it appears: `Message after saving: ...`.
 
 **Write for whoever is looking.** When a page serves several user types, mark each line that is for some of them, instead of starting it with "For agents:". The viewer then sees only their own page: `<li data-users="agent">Requests waiting for a decision</li>`. Do the same with a summary that differs, using one `<p>` for each.
 
@@ -89,12 +92,11 @@ All optional, as `<meta name="unmaze:...">`:
 
 ### Links
 
-The link text is the label people will click. It has to make sense to someone who knows nothing about the map. On a list, name one believable example and why it is there, not the kind of thing:
+The link text is the label people will click. It names the thing or page it goes to, in the brief's word, and says no more than is needed to choose:
 
-- not `A request`, but `Anna, running shoes, waiting 3 days`
-- not `A product`, but `Running shoes`
-
-Otherwise people cannot tell it from `All requests` and `Requests` next to it. One example per list is enough. The diagram leaves it out: a line to a page with `unmaze:item` shows the title of that page instead.
+- **One from a list:** `Open invoice`, not `Jansen, 3 days late`. Where only some are meant, say which: `Open invoice that is overdue`.
+- **The same list, from a related thing:** name the relation, `Invoices of this customer`. It leads to the one Invoices page, which then shows only those.
+- **A button names the thing too:** `Approve invoice`, not `Approve`.
 
 On the `<a>`:
 
@@ -109,7 +111,7 @@ On the `<a>`:
 
 With no `data-kind`, a link just goes somewhere. Those are checked for consistent naming: one label should always lead to one page.
 
-Put links that are on every page in `<nav class="global">`, the same on each. The diagram marks those pages "in nav" instead of drawing every line. When a user type gets an extra item, keep it in the nav of every page and mark it with `data-users`.
+Put links that are on every page in `<nav class="global">`, the same on each. The views leave those lines out, and Clicks marks the pages "in nav". When a user type gets an extra item, keep it in the nav of every page and mark it with `data-users`.
 
 Links out of the app are full URLs.
 
@@ -133,11 +135,11 @@ Where the slice stops, use a stub: a page with a title, one sentence, and `<meta
   <ol>
     <li><a href="index.html">Home</a></li>
     <li><a href="invoice-new.html">New invoice</a></li>
-    <li><a href="invoice-send.html">Send invoice</a></li>
+    <li><a href="invoice-sent.html">Invoice sent</a></li>
   </ol>
 </section>
 </body>
 </html>
 ```
 
-The `<h1>` names the map and the first `<p>` says what it bets on. Each section is the path you intend for one goal, from where the user is when they think of it to where they are done. A journey of one page cannot be walked. There must be a link between each step and the next. A goal can have more than one section, for instance when a payment fails. If user types really need different paths, mark each section with `data-users`; the check asks whether that is needed.
+The `<h1>` names the map and the first `<p>` says what it bets on. Each section is the path you intend for one goal, from where the user is when they think of it to where they are done. The last page says that it is done and that nothing is left to do. A journey of one page cannot be walked. There must be a link between each step and the next. A goal can have more than one section, for instance when a payment fails. If user types really need different paths, mark each section with `data-users`; the check asks whether that is needed.

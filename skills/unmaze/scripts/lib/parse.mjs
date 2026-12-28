@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const VOID = new Set(['meta', 'link', 'br', 'hr', 'img', 'input', 'area', 'base', 'col', 'embed', 'source', 'track', 'wbr']);
+const DEEP = 500; // no page needs more levels, and what reads the tree must not run out of room
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rarr: '→', larr: '←', mdash: '—', ndash: '–', hellip: '…' };
 
 const decode = (s) => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e) => {
@@ -36,10 +37,14 @@ export function parseHtml(source) {
     }
     const node = { tag, attrs, children: [] };
     stack[stack.length - 1].children.push(node);
-    if (!VOID.has(tag) && !m[3].trimEnd().endsWith('/')) stack.push(node);
+    if (!VOID.has(tag) && !m[3].trimEnd().endsWith('/') && stack.length < DEEP) stack.push(node);
   }
   return root;
 }
+
+/** What a page says in plain text: not its title, links, buttons and menus. */
+const BESIDE = new Set(['title', 'h1', 'a', 'button', 'nav']);
+const plain = (n) => (typeof n === 'string' ? n : BESIDE.has(n.tag) ? ' ' : n.children.map(plain).join(' '));
 
 const raw = (n) => (typeof n === 'string' ? n : n.children.map(raw).join(''));
 export const text = (n) => (n == null ? '' : raw(n).replace(/\s+/g, ' ').trim());
@@ -56,6 +61,7 @@ const byTag = (tag) => (n) => n.tag === tag;
 const byId = (id) => (n) => n.attrs.id === id;
 const hasClass = (n, c) => (n.attrs.class ?? '').split(/\s+/).includes(c);
 const words = (s) => (s ?? '').split(/[\s,]+/).filter(Boolean);
+const commas = (s) => (s ?? '').split(',').map((w) => w.trim()).filter(Boolean);
 const meta = (tree, name) => first(tree, (n) => n.tag === 'meta' && n.attrs.name === `unmaze:${name}`)?.attrs.content;
 const items = (tree, id) => {
   const list = first(tree, byId(id));
@@ -68,8 +74,13 @@ export function readBrief(dir) {
   const t = parseHtml(readFileSync(file, 'utf8'));
   const users = [];
   for (const n of first(t, byId('users'))?.children ?? []) {
-    if (n.tag === 'dt') users.push({ id: n.attrs.id ?? text(n).toLowerCase().replace(/\W+/g, '-'), name: text(n), about: '', is: n.attrs['data-is'] || null });
+    if (n.tag === 'dt') users.push({ id: n.attrs.id ?? text(n).toLowerCase().replace(/\W+/g, '-'), name: text(n), about: '', is: n.attrs['data-is'] || null, icon: n.attrs['data-icon']?.trim() || null });
     if (n.tag === 'dd' && users.length) users[users.length - 1].about = text(n);
+  }
+  const terms = [];
+  for (const n of first(t, byId('words'))?.children ?? []) {
+    if (n.tag === 'dt') terms.push({ id: n.attrs['data-thing'] || n.attrs.id || null, word: text(n), meaning: '', of: words(n.attrs['data-of']), ofAs: commas(n.attrs['data-of-as']), not: commas(n.attrs['data-not']), many: commas(n.attrs['data-many']), icon: n.attrs['data-icon']?.trim() || null });
+    if (n.tag === 'dd' && terms.length) terms[terms.length - 1].meaning = text(n);
   }
   return {
     name: text(first(t, byTag('h1'))) || text(first(t, byTag('title'))),
@@ -84,8 +95,7 @@ export function readBrief(dir) {
     capabilities: items(t, 'capabilities').map((n) => ({ id: n.attrs.id, text: text(n), for: words(n.attrs['data-for']), users: words(n.attrs['data-users']) })),
     goals: items(t, 'goals').map((n) => ({ id: n.attrs.id, text: text(n), users: words(n.attrs['data-users']), for: words(n.attrs['data-for']), start: n.attrs['data-start']?.trim() || null, done: words(n.attrs['data-done']), needs: words(n.attrs['data-needs']) })),
     questions: items(t, 'questions').map(text),
-    words: (first(t, byId('words'))?.children ?? []).filter((n) => n.tag === 'dt')
-      .map((n) => ({ id: n.attrs['data-thing'] || n.attrs.id || null, word: text(n), of: words(n.attrs['data-of']), not: (n.attrs['data-not'] ?? '').split(',').map((w) => w.trim()).filter(Boolean) })),
+    words: terms,
   };
 }
 
@@ -120,6 +130,7 @@ export function parsePage(id, source) {
     title: text(first(body, byTag('h1'))) || text(first(t, byTag('title'))) || id,
     docTitle: text(first(t, byTag('title'))),
     summary: text(first(body, byTag('p'))),
+    plain: plain(body).replace(/\s+/g, ' ').trim(),
     contains: contains ? all(contains, byTag('li')).map(text) : [],
     lines: contains ? all(contains, byTag('li')).map((n) => ({ text: text(n), users: words(n.attrs['data-users']) })) : [],
     shows: marked('data-shows'),
