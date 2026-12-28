@@ -269,6 +269,11 @@ test('all views show the same map, with icons only when the brief has them', asy
   assert.deepEqual([...plain.html.matchAll(/role="tab" id="tab-(\w+)"/g)].map((m) => m[1]), ['clicks', 'network', 'groups', 'focus', 'goals', 'words']);
   assert.doesNotMatch(plain.html, /id="icons-only"|<svg class="small"/);
   for (const id of ['clicks', 'network', 'groups']) for (const p of plain.u.maps[0].pages) assert.ok(view(plain.html, id).includes(`data-page="${p.id}"`), `${p.id} in ${id}`);
+  for (const name of ['Smaller', 'Larger']) assert.match(plain.html, new RegExp(`<button type="button" data-zoom="-?1" aria-label="${name}">`));
+  for (const id of ['clicks', 'network', 'groups', 'words']) {
+    const [, width, height, box] = view(plain.html, id).match(/<div class="map"><svg class="full"[^>]* width="(\d+)" height="(\d+)" viewBox="\S+ \S+ (\d+ \d+)"/) ?? [];
+    assert.equal(box, `${width} ${height}`, `${id} can be scaled to the width of the window`);
+  }
   assert.match(view(plain.html, 'goals').split('no goal passes')[1], /data-page="loans\.html"/);
   assert.match(view(plain.html, 'words'), /Returned<\/text>/);
   assert.deepEqual(plain.u.maps[0].pages.map((p) => kindOf(p, plain.u.maps[0], plain.u.brief)), [null, null, 'one', 'list']);
