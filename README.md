@@ -45,25 +45,18 @@ Step 5 works best when your agent can start subagents. Without them, the skill s
 
 ## Share it
 
-**In a chat, to somebody on a phone.** Ask for "something I can send on Telegram", or any other chat app. You get a folder with loose files, to send as they are:
+Ask your agent to share the map. It makes one zip that you can send to anybody:
 
-- at most ten pictures that tell the story: what it is for, the words, the parts, and the paths people take
-- a PDF with every goal, every word and the names of all pages
-- one html file to click through the app, which needs no internet
-- a short message to paste with it
-
-The pictures are drawn by your own browser, which opens for a moment. Nothing is installed or sent.
-
-**As a zip, to look at on a computer or to go on with.** Ask your agent to share the map. It makes one zip that you can send to anybody:
-
-- **To look at:** unzip it and double-click `open-me.html`. The whole map opens in the browser, with every view and page, and goals to walk. No installation, no server, no internet.
+- **To look at:** unzip it and double-click `open-me.html`. It is the same dashboard that you see yourself: the graphs, every page, and goals to walk or to be shown the way of. No installation, no server, no internet. It also works on a phone.
 - **To go on with:** in an agent that has this skill, `/unmaze unmaze-tools-work-003-kim.zip`. It picks up where you were.
+
+The zip also holds the graphs as pictures, in `images/`: clicks, network, groups and words, each whole and sharp enough to zoom in on. They are kept with the version they are of, and you can ask for them without sharing anything. Your own browser draws them and opens for a moment. Nothing is installed or sent.
 
 There are three kinds of zip, and your agent asks which one you want:
 
 - **Result:** only to look at.
 - **Work:** one version, also to go on with. It adds the brief, the maps, your idea and the log of the conversation. The last two are in your own words, and can be left out.
-- **Everything:** the whole folder of the app, with every version, walk, test and conversation with your agent about it. Be careful who you share this with: it can hold sensitive or secret information.
+- **Everything:** the whole folder of the app, with every version and its pictures, walk, test and conversation with your agent about it. Be careful who you share this with: it can hold sensitive or secret information.
 
 Every decision is kept as a version, so you can send 003 today and 004 next week. If the other person changed nothing, they go on from 004 and hear what changed. If they did, your version is placed beside theirs, with your name, and they choose what to take over. Nothing is merged by itself.
 

@@ -1,21 +1,30 @@
 // The views on one map. Each answers another question; all are drawn from the same pages and links.
 import { drawIcon, wordOfPage } from './icons.mjs';
 import { apart, force, layered, route } from './layout.mjs';
+import { fill, speak } from './speak.mjs';
 import { says, wordOfId } from './words.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const clicks = (n) => `${n} ${n === 1 ? 'click' : 'clicks'}`;
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+/** About how wide a text is, in times its size. The browser knows it exactly, but the drawing is made without one. */
+const wide = (s) => [...s].reduce((sum, c) => sum + (/[mwMW@%]/.test(c) ? 0.9 : /[\s.,:;'’|!iljtfrI()-]/.test(c) ? 0.32 : /\p{Lu}/u.test(c) ? 0.66 : 0.57), 0);
+/** The inside of a <text> of 13.5 pixels that stays within its room: a little too wide is drawn closer together, more than that is cut. */
+function within(s, room) {
+  const max = room / 13.5;
+  let to = s;
+  for (let n = s.length; n > 3 && wide(to) > max * 1.1; n--) to = cut(s, n - 1);
+  return `${wide(to) > max ? ` textLength="${Math.round(room)}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(to)}`;
+}
 const uniq = (list) => [...new Set(list)];
 
 // The least someone must know at this spot, out of the way until they ask.
 let hints = 0;
-export const hint = (about, text) => {
+export const hint = (say, about, text) => {
   const id = `hint-${++hints}`;
-  return `<span class="hint"><button type="button" aria-label="Explain: ${esc(about)}" aria-describedby="${id}">?</button><span role="tooltip" id="${id}">${esc(text)}</span></span>`;
+  return `<span class="hint"><button type="button" aria-label="${esc(fill(say.explain, { x: about }))}" data-about="${esc(about)}" aria-describedby="${id}">?</button><span role="tooltip" id="${id}">${esc(text)}</span></span>`;
 };
 
-const PAD = 24, TILE = { w: 76, h: 36 };
+const ROUND = 9, PAD = 24, TILE = { w: 76, h: 36 };
 /** Arrowheads are 9 pixels, but thick lines need larger ones. */
 const HEAD = { groups: 13 };
 
@@ -36,7 +45,7 @@ export function kindOf(p, map, brief) {
   return acts.length && from.length ? 'change' : null;
 }
 
-const KINDS = { list: 'a list', one: 'one of them', add: 'adds one', change: 'changes one' };
+const KINDS = { list: 'kindList', one: 'kindOne', add: 'kindAdd', change: 'kindChange' };
 const MARKS = { list: 'M1 2h10M1 6h10M1 10h10', one: 'M2 1h8v10h-8z', add: 'M6 1v10M1 6h10', change: 'M1.5 10.5l.7-2.9 6-6 2.2 2.2-6 6z' };
 const mark = (kind, x, y) => (kind ? `<svg class="mark"${x == null ? '' : ` x="${x}" y="${y}"`} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="${MARKS[kind]}"/></svg>` : '');
 
@@ -59,14 +68,14 @@ ${body.replaceAll('#tip', `#${tip}`)}</svg>`;
 };
 
 /** Everything the views share: per page its icon, kind and people, and every link with the text to show. */
-export function model({ map, a, brief, agreed, sees, site }) {
+export function model({ map, a, brief, agreed, sees, site, say = speak('en') }) {
   const byId = new Map(map.pages.map((p) => [p.id, p]));
   const problems = new Set(a.findings.filter((f) => f.group === 'fix').flatMap((f) => f.pages));
   const inNav = new Set(map.pages.flatMap((p) => p.links.filter((l) => l.global).map((l) => l.to)));
   const pages = new Map(map.pages.map((p) => {
     const word = wordOfPage(p, agreed), kind = kindOf(p, map, brief);
     return [p.id, { id: p.id, p, title: p.title, names: p.names, word, kind, lost: !a.dist.has(p.id), problem: problems.has(p.id), inNav: inNav.has(p.id), for: sees([p.users]),
-      tip: `${p.title}${word?.icon && kind ? ` (${KINDS[kind]})` : ''}` }];
+      tip: `${p.title}${word?.icon && kind ? ` (${say[KINDS[kind]]})` : ''}` }];
   }));
   // Without its title, a page with the same icon and mark as another one looks the same. Those keep a name.
   const drawn = [...pages.values()].filter((x) => x.word?.icon);
@@ -78,7 +87,7 @@ export function model({ map, a, brief, agreed, sees, site }) {
     const label = example ? target.title : l.label;
     return { from: p.id, to: l.to, label: l.when ? `${label} (${l.when})` : label, kind: l.kind, global: l.global, in: l.in, for: sees([p.users, l.users, target.users]) };
   }));
-  return { map, site, pages, links, icon: (id, o) => drawIcon(pages.get(id).word, { beside: pages.get(id).title, ...o }) };
+  return { map, site, say, pages, links, icon: (id, o) => drawIcon(pages.get(id).word, { beside: pages.get(id).title, ...o }) };
 }
 
 /** One page as a block, or as a tile with its icon. x and y are its top left corner. */
@@ -88,9 +97,9 @@ function block(m, page, { x, y, w, h, small, tags, lines }) {
   const tag = (s, at) => `<text class="tag" x="${x + w / 2}" y="${y + at}" text-anchor="middle">${esc(s)}</text>`;
   const text = named(page.title, page.names, (title) => { const rows = twoLines(title, small ? 12 : lines ?? 99); return small
     ? (icon ? mark(page.kind, x + 48, y + 12) + (page.alike ? tag(cut(title, 24), h + 12) : '') : rows.map((row, i) => tag(row, h / 2 + 4 - (rows.length - 1) * 6.5 + i * 13)).join(''))
-    : rows.map((row, i) => `<text x="${left}" y="${y + (tags ? 20 : h / 2 + 5 - (rows.length - 1) * 8 + i * 16)}">${esc(lines ? row : cut(row, 23))}</text>`).join('') + (tags ? `<text class="tag" x="${left}" y="${y + 36}">${esc(cut(tags, 29))}</text>` : ''); });
+    : rows.map((row, i) => `<text x="${left}" y="${y + (tags ? 20 : h / 2 + 5 - (rows.length - 1) * 8 + i * 16)}"${within(row, x + w - left - 8)}</text>`).join('') + (tags ? `<text class="tag" x="${left}" y="${y + 36}">${esc(cut(tags, 29))}</text>` : ''); });
   return `<a href="${esc(m.site.page(m.map.name, page.id))}" class="node${page.problem ? ' problem' : ''}${page.lost ? ' lost' : ''}" data-page="${esc(page.id)}" data-for="${esc(page.for.join(' '))}"${small ? ` data-tip="${esc(page.tip)}" aria-label="${esc(page.tip)}">` : `><title>${esc(page.title)}: ${esc(page.p.summary)}</title>`}`
-    + `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>${icon}${text}<text class="step" x="${x + w - 6}" y="${y - 5}" text-anchor="end"></text></a>`;
+    + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${ROUND}"/>${icon}${text}<text class="step" x="${x + w - 6}" y="${y - 5}" text-anchor="end"></text></a>`;
 }
 
 /** One page as a block in a line of text. */
@@ -138,7 +147,7 @@ function layout(m, a, { W, H, GAP_X, GAP_Y }) {
   columns.forEach((col, i) => col.forEach((p) => pos.set(p.id, {
     x: PAD + i * (W + GAP_X), y: PAD + HEAD + (row.get(p.id) + (tallest - 1) / 2) * (H + GAP_Y), col: i,
   })));
-  const heads = columns.map((col, i) => ({ x: PAD + i * (W + GAP_X), text: lost.length && col === lost ? 'Nothing leads here' : i ? `${clicks(i)} further` : 'People come in here' }));
+  const heads = columns.map((col, i) => ({ x: PAD + i * (W + GAP_X), text: lost.length && col === lost ? m.say.nothingHere : i ? fill(m.say.further, { n: i }) : m.say.comeIn }));
   return { pos, heads, width: PAD * 2 + columns.length * (W + GAP_X), height: PAD * 2 + HEAD + tallest * (H + GAP_Y) - GAP_Y + 40 };
 }
 
@@ -177,14 +186,14 @@ function clicksView(m, a, small, icons) {
   const nodes = [...m.pages.values()].map((page) => {
     const { p } = page;
     const tags = [
-      p.id === 'index.html' ? 'start' : p.entry != null ? `arrives by ${p.entry || 'link'}` : null,
-      page.lost ? 'nothing leads here' : null,
-      page.inNav ? 'in nav' : null,
+      p.id === 'index.html' ? m.say.start : p.entry != null ? fill(m.say.arrivesBy, { x: p.entry || m.say.link }) : null,
+      page.lost ? m.say.nothingHere : null,
+      page.inNav ? m.say.inMenu : null,
       p.area,
     ].filter(Boolean).join(' · ');
     return block(m, page, { ...pos.get(p.id), w: W, h: H, small, tags });
   }).join('\n');
-  return svg(small ? 'small' : 'full', 'clicks', { width, height }, `${heads.map((h) => `<text class="head" x="${h.x}" y="${PAD + 4}">${h.text}</text>`).join('')}\n${lines}\n${nodes}`);
+  return svg(small ? 'small' : 'full', 'clicks', { width, height }, `${heads.map((h) => `<text class="head" x="${h.x}" y="${PAD + 4}">${esc(h.text)}</text>`).join('')}\n${lines}\n${nodes}`);
 }
 
 /** One line between two blocks, with an arrowhead at each end that links go to. */
@@ -255,7 +264,7 @@ export function groupsOf(m, agreed) {
     else if (id === 'index.html') add('start', page.title, null, page);
     else alone.push(page);
   }
-  for (const page of alone) add('other', alone.length > 1 ? 'Other pages' : page.title, null, page);
+  for (const page of alone) add('other', alone.length > 1 ? m.say.other : page.title, null, page);
   return [...out.values()];
 }
 
@@ -281,7 +290,7 @@ function groupsView(m, groups, small) {
     spots.push(spot);
     const names = [ls[0].from, ls[0].to].map((id) => groups.find((g) => g.key === home.get(id)).name);
     const about = `data-links="${ls.map((l) => l.i).join(' ')}" data-ends="${esc(names.join('|'))}" data-for="${esc(people(ls).join(' '))}"`;
-    return [`<g class="edge flow" role="button" tabindex="0" ${about} aria-label="Links between ${esc(names.join(' and '))}">${path}</g>`,
+    return [`<g class="edge flow" role="button" tabindex="0" ${about} aria-label="${esc(fill(m.say.linksBetween, { x: names[0], y: names[1] }))}">${path}</g>`,
       `<g class="edge flow" ${about} aria-hidden="true"><circle cx="${spot.x}" cy="${spot.y}" r="10"/><text x="${spot.x}" y="${spot.y + 4}" text-anchor="middle">${ls.length}</text></g>`];
   });
   const boxes = nodes.map((n, i) => {
@@ -290,7 +299,7 @@ function groupsView(m, groups, small) {
     const inside = small
       ? (icon ? `<text class="count" x="${x + 46}" y="${n.y + 5}">${g.pages.length}</text>` : `<text class="tag" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(cut(g.name, 13))}</text>`)
       : `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(g.name, 20))}</text>` + g.pages.map((p, r) => `<g class="node row" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}</title>${named(p.title, p.names, (t) => `<text x="${x + 24}" y="${y + 50 + r * ROW}">${esc(cut(t, 27))}</text>`)}<g>${mark(p.kind, x + 8, y + 40 + r * ROW)}</g><text class="step" x="${x + n.w - 6}" y="${y + 50 + r * ROW}" text-anchor="end"></text></g>`).join('');
-    return `<g class="box" role="button" tabindex="0" data-pages="${esc(g.pages.map((p) => p.id).join(' '))}" data-name="${esc(g.name)}" data-for="${esc(uniq(g.pages.flatMap((p) => p.for)).join(' '))}" aria-label="${esc(g.name)}, ${g.pages.length} ${g.pages.length === 1 ? 'page' : 'pages'}"${small ? ` data-tip="${esc(g.name)}"` : ''}><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/>${icon}${inside}</g>`;
+    return `<g class="box" role="button" tabindex="0" data-pages="${esc(g.pages.map((p) => p.id).join(' '))}" data-name="${esc(g.name)}" data-for="${esc(uniq(g.pages.flatMap((p) => p.for)).join(' '))}" aria-label="${esc(g.name)}, ${fill(m.say.pages, { n: g.pages.length })}"${small ? ` data-tip="${esc(g.name)}"` : ''}><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}" rx="${ROUND}"/>${icon}${inside}</g>`;
   }).join('\n');
   return svg(small ? 'small' : 'full', 'groups', frame(nodes, seen), `${lines.map(([line]) => line).join('\n')}\n${lines.map(([, number]) => number).join('\n')}\n${boxes}`);
 }
@@ -306,7 +315,7 @@ function wordsView(m, brief, agreed, small) {
     const pages = [...m.pages.values()].filter((p) => w.id && (p.p.item === w.id || p.p.collections.includes(w.id)));
     return { id: key(w), word: w, states, pages, ...(small ? TILE : { w: 262, h: 44 + (states.length + pages.length) * ROW + (states.length && pages.length ? 8 : 0) }) };
   });
-  const edges = brief.words.flatMap((w) => w.of.map((to, i) => ({ from: key(wordOf(w)), to: key(wordOfId(to, brief, agreed)), name: w.ofAs[i] || 'belongs to' })));
+  const edges = brief.words.flatMap((w) => w.of.map((to, i) => ({ from: key(wordOf(w)), to: key(wordOfId(to, brief, agreed)), name: w.ofAs[i] || m.say.belongs })));
   const drawn = edges.filter((e) => e.from !== e.to && nodes.some((n) => n.id === e.from) && nodes.some((n) => n.id === e.to));
   const size = layered(nodes, drawn, { gapX: small ? 120 : 92, gapY: small ? 26 : 22 });
   const out = nodes.map((n) => ({ n, lines: drawn.filter((e) => e.from === n.id).sort((a, b) => a.path[1].y - b.path[1].y) }));
@@ -328,14 +337,14 @@ function wordsView(m, brief, agreed, small) {
     const x = n.x - n.w / 2, y = n.y - n.h / 2;
     const icon = drawIcon(n.word, { beside: n.word.word, x: x + (small ? 26 : 9), y: y + 6, size: small ? 24 : 26 });
     const about = `${n.word.word}: ${n.word.meaning}`;
-    const by = (s) => s.by.map((u) => (u === 'outside' ? 'someone outside' : u === 'time' ? 'time' : brief.users.find((v) => v.id === u)?.name ?? u)).join(', ');
-    const states = n.states.map((s, i) => `<g class="state" data-state="${esc(`${n.id} > ${s.id ?? s.text}`)}"><title>${esc(s.text)}${s.by.length ? ` (by ${esc(by(s))})` : ''}</title><circle cx="${x + 14}" cy="${y + 46 + i * ROW}" r="3"/>${named(s.text, s.names, (t) => `<text x="${x + 24}" y="${y + 50 + i * ROW}">${esc(cut(t, 37))}</text>`)}</g>`).join('');
+    const by = (s) => s.by.map((u) => (u === 'outside' ? m.say.outside : u === 'time' ? m.say.time : brief.users.find((v) => v.id === u)?.name ?? u)).join(', ');
+    const states = n.states.map((s, i) => `<g class="state" data-state="${esc(`${n.id} > ${s.id ?? s.text}`)}"><title>${esc(s.text)}${s.by.length ? ` (${esc(fill(m.say.byWhom, { x: by(s) }))})` : ''}</title><circle cx="${x + 14}" cy="${y + 46 + i * ROW}" r="3"/>${named(s.text, s.names, (t) => `<text x="${x + 24}" y="${y + 50 + i * ROW}">${esc(cut(t, 36))}</text>`)}</g>`).join('');
     const top = y + 50 + n.states.length * ROW + (n.states.length ? 8 : 0);
     const pages = n.pages.map((p, i) => `<a class="node row" href="${esc(m.site.page(m.map.name, p.id))}" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}: ${esc(p.p.summary)}</title>${mark(p.p.item === n.word.id ? 'one' : 'list', x + 8, top - 10 + i * ROW)}${named(p.title, p.names, (t) => `<text x="${x + 24}" y="${top + i * ROW}">${esc(cut(t, 34))}</text>`)}<text class="step" x="${x + n.w - 6}" y="${top + i * ROW}" text-anchor="end"></text></a>`).join('');
     const rule = n.states.length && n.pages.length ? `<path class="rule" d="M${x} ${top - 16}h${n.w}"/>` : '';
     return small
-      ? `<g class="box" tabindex="0" role="img" data-word="${esc(n.id)}" data-tip="${esc(about)}" aria-label="${esc(about)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/>${icon || `<text class="tag" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(cut(n.word.word, 10))}</text>`}</g>`
-      : `<g class="box" data-word="${esc(n.id)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/><g><title>${esc(about)}</title>${icon}${named(n.word.word, brief.words.find((w) => w.word === n.word.word)?.names, (t) => `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(t, 26))}</text>`)}</g>${states}${rule}${pages}</g>`;
+      ? `<g class="box" tabindex="0" role="img" data-word="${esc(n.id)}" data-tip="${esc(about)}" aria-label="${esc(about)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}" rx="${ROUND}"/>${icon || `<text class="tag" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(cut(n.word.word, 10))}</text>`}</g>`
+      : `<g class="box" data-word="${esc(n.id)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}" rx="${ROUND}"/><g><title>${esc(about)}</title>${icon}${named(n.word.word, brief.words.find((w) => w.word === n.word.word)?.names, (t) => `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(t, 26))}</text>`)}</g>${states}${rule}${pages}</g>`;
   }).join('\n');
   return svg(small ? 'small' : 'full', 'words', { width: size.width + PAD * 2, height: size.height + PAD * 2 }, `<g transform="translate(${PAD} ${PAD})">${lines}\n${boxes}</g>`);
 }
@@ -348,32 +357,26 @@ function goalsView(m, a, brief, sees, person) {
   const sets = bundle([...all].sort((g, h) => order(g) - order(h) || g.users.length - h.users.length), (g) => g.users.join(' '));
   const way = (j, several) => `<div class="way" data-way="${esc(j.steps.join('|'))}">${several ? `<p>${esc(j.title)}${j.users.length && j.users.length < all.find((g) => g.id === j.goal).users.length ? ` (${j.users.map(person).join(', ')})` : ''}</p>` : ''}${j.steps.map((id, i) => {
     const said = i ? uniq(m.links.filter((l) => l.from === j.steps[i - 1] && l.to === id).map((l) => l.label)).join(' / ') : '';
-    return `${i ? `<span class="then" title="${esc(said)}">→</span>` : ''}${m.pages.has(id) ? chip(m, m.pages.get(id)) : `<strong>${esc(id)}: no such page</strong>`}`;
-  }).join('')}${j.ok ? '' : ' <em>broken</em>'}</div>`;
+    return `${i ? `<span class="then" title="${esc(said)}">→</span>` : ''}${m.pages.has(id) ? chip(m, m.pages.get(id)) : `<strong>${esc(fill(m.say.noSuch, { x: id }))}</strong>`}`;
+  }).join('')}${j.ok ? '' : ` <em>${m.say.broken}</em>`}</div>`;
   const passed = new Set(map.journeys.flatMap((j) => j.steps));
   const left = [...m.pages.values()].filter((p) => !passed.has(p.id));
-  return `<div class="rows">${sets.map((gs) => `<h3>${gs[0].users.map(person).join(', ') || 'Everyone'}</h3>${gs.map((g) => {
+  return `<div class="rows">${sets.map((gs) => `<h3>${gs[0].users.map(person).join(', ') || m.say.all}</h3>${gs.map((g) => {
     const own = a.journeys.filter((j) => j.goal === g.id);
-    return `<div class="goal" data-for="${esc(sees([g.users]).join(' '))}"><p>${esc(g.id)} <strong>${esc(g.text)}</strong></p><div>${own.map((j) => way(j, own.length > 1)).join('') || '<p>No journey yet.</p>'}</div></div>`;
+    return `<div class="goal" data-for="${esc(sees([g.users]).join(' '))}"><p>${esc(g.id)} <strong>${esc(g.text)}</strong></p><div>${own.map((j) => way(j, own.length > 1)).join('') || `<p>${m.say.noJourney}</p>`}</div></div>`;
   }).join('')}`).join('')}
-<h3>Pages no goal passes</h3><div class="way">${left.map((p) => chip(m, p)).join(' ') || '<p>None: every page is on the way to a goal.</p>'}</div></div>`;
+<h3>${m.say.notPassed}</h3><div class="way">${left.map((p) => chip(m, p)).join(' ') || `<p>${m.say.allPassed}</p>`}</div></div>`;
 }
 
-const VIEWS = [
-  ['clicks', 'Clicks', 'How many clicks away is each page?', 'Click a page to open it. Hover to see where it leads.',
-    'Each column is one click further from the nearest place where people come in. It does not show the order in which things happen, and there is no right number of columns. A solid line goes further in, a dashed line goes back or sideways. A thick border means there is something to fix on that page: see "To fix" under Details.'],
-  ['network', 'Network', 'Which pages belong together?', 'Click a page or a line to see what the links say. Pages that link to each other, or are about the same thing, stand close together.',
-    'An arrow shows which way a link goes; with a head on both ends it goes both ways. Left, right, up and down mean nothing here: only what is near what counts. A page in a corner with one line is easy to miss, and one with lines to everywhere is a crossroads.'],
-  ['groups', 'Groups', 'Which parts of the app lean on each other?', 'Click a box or an arrow to see which pages and links are behind it.',
-    'A box holds the pages about one thing. The number is how many links there are between two boxes, and more links make a thicker line. The global nav is not counted.'],
-  ['focus', 'Focus', 'Where can I go from here?', 'Click a page to put it in the middle, and travel through the map that way.', null],
-  ['goals', 'Goals', 'Which pages does each goal pass?', 'One row for each goal, from where it starts to where it is done. Click a page to open it.', null],
-  ['words', 'Words', 'What are the things, and what belongs to what?', 'An arrow goes from a thing to what it belongs to. In a block: what can happen to it, and the pages that show it.', null],
-];
+/** What each view is called, and the question it answers, are in speak.mjs. Those in GRAPHS are drawings, and are also made as pictures. */
+const VIEWS = ['clicks', 'network', 'groups', 'focus', 'goals', 'words'];
+export const GRAPHS = ['clicks', 'network', 'groups', 'words'];
+/** The drawings that there are of a map: without words there is nothing to draw of them. */
+export const graphsOf = (brief) => GRAPHS.filter((id) => id !== 'words' || brief?.words.length);
 
 /** The row of views, and all of them drawn, or `only` some. The browser shows one at a time; Focus is made there. */
-export function views({ map, a, brief, agreed, sees, person, controls, site, only = null }) {
-  const m = model({ map, a, brief, agreed, sees, site });
+export function views({ map, a, brief, agreed, sees, person, controls, site, say = speak('en'), only = null }) {
+  const m = model({ map, a, brief, agreed, sees, site, say });
   const icons = [...m.pages.values()].some((p) => p.word?.icon);
   const groups = groupsOf(m, agreed);
   const both = (draw) => draw(false) + (icons ? draw(true) : '');
@@ -385,15 +388,15 @@ export function views({ map, a, brief, agreed, sees, person, controls, site, onl
     goals: () => goalsView(m, a, brief, sees, person),
     words: () => both((small) => wordsView(m, brief, agreed, small)),
   };
-  const shown = VIEWS.filter(([id]) => (!only || only.includes(id)) && (id !== 'words' || brief?.words.length));
-  const legend = icons ? `<div class="legend" aria-label="What the icons mean">${agreed.filter((w) => w.icon && [...m.pages.values()].some((p) => p.word === w)).map((w) => `<span>${drawIcon(w, { beside: w.word, size: 20 })}${esc(w.word)}</span>`).join('')}${uniq([...m.pages.values()].map((p) => p.kind)).filter(Boolean).sort((x, y) => Object.keys(KINDS).indexOf(x) - Object.keys(KINDS).indexOf(y)).map((k) => `<span>${mark(k)} ${KINDS[k]}</span>`).join('')}</div>` : '';
-  const html = `<div id="views"><div class="tabs" role="tablist" aria-label="Views on this map">${shown.map(([id, name, asks], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="view-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><strong>${name}</strong> <span>${asks}</span></button>`).join('')}</div>
-<p class="controls">${controls}${icons ? ' <label><input type="checkbox" id="icons-only"> Icons only</label>' : ''} <span class="zoom" role="group" aria-label="Size of the drawing"><button type="button" data-zoom="-1" aria-label="Smaller">−</button> <output>100%</output> <button type="button" data-zoom="1" aria-label="Larger">+</button> <button type="button" data-zoom="fit" aria-pressed="true">Fit</button></span></p>${legend}
-${shown.map(([id, name, asks, how, more], i) => `<div role="tabpanel" id="view-${id}" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}><p><span class="asks">${asks}</span> ${how}${more ? ` ${hint(`the view ${name}`, more)}` : ''}</p><div class="map">${drawn[id]()}</div></div>`).join('\n')}
-<div id="behind" role="region" aria-label="What you selected" aria-live="polite" hidden></div></div>`;
+  const shown = VIEWS.filter((id) => (!only || only.includes(id)) && (id !== 'words' || brief?.words.length)).map((id) => [id, say[`${id}Name`], say[`${id}Asks`], say[`${id}How`], say[`${id}More`]]);
+  const legend = icons ? `<div class="legend" aria-label="${esc(say.iconsMean)}">${agreed.filter((w) => w.icon && [...m.pages.values()].some((p) => p.word === w)).map((w) => `<span>${drawIcon(w, { beside: w.word, size: 20 })}${esc(w.word)}</span>`).join('')}${uniq([...m.pages.values()].map((p) => p.kind)).filter(Boolean).sort((x, y) => Object.keys(KINDS).indexOf(x) - Object.keys(KINDS).indexOf(y)).map((k) => `<span>${mark(k)} ${esc(say[KINDS[k]])}</span>`).join('')}</div>` : '';
+  const html = `<div id="views"><div class="tabs" role="tablist" aria-label="${esc(say.views)}">${shown.map(([id, name, asks], i) => `<button type="button" role="tab" id="tab-${id}" data-name="${speak('en')[`${id}Name`]}" aria-controls="view-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><strong>${esc(name)}</strong> <span>${esc(asks)}</span></button>`).join('')}</div>
+<p class="controls">${controls}${icons ? ` <label><input type="checkbox" id="icons-only"> ${esc(say.iconsOnly)}</label>` : ''} <span class="zoom" role="group" aria-label="${esc(say.size)}"><button type="button" data-zoom="-1" aria-label="${esc(say.smaller)}">−</button> <output>100%</output> <button type="button" data-zoom="1" aria-label="${esc(say.larger)}">+</button> <button type="button" data-zoom="fit" aria-pressed="true">${esc(say.fit)}</button></span></p>${legend}
+${shown.map(([id, name, asks, how, more]) => `<div role="tabpanel" id="view-${id}" aria-labelledby="tab-${id}"><p><span class="asks">${esc(asks)}</span> ${esc(how)}${more ? ` ${hint(say, fill(say.theView, { x: name }), more)}` : ''}</p><div class="map">${drawn[id]()}</div></div>`).join('\n')}
+<div id="behind" role="region" aria-label="${esc(say.selected)}" aria-live="polite" hidden></div></div>`;
   const state = {
     pages: Object.fromEntries([...m.pages.values()].map((p) => [p.id, { title: p.title, about: p.p.summary, for: p.for, chip: chip(m, p), nav: p.inNav }])),
     links: m.links.map(({ from, to, label, kind, global, in: where, for: f }) => ({ from, to, label, kind, global, in: where, for: f })),
   };
-  return { html, state };
+  return { html, state, groups };
 }

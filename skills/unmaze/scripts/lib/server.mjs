@@ -4,14 +4,12 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { readFileSync, appendFileSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readUnmaze } from './parse.mjs';
 import { analyseAll } from './analyse.mjs';
-import { changed, firstMap, overview, page } from './render.mjs';
+import { changed, dashboard, firstMap } from './render.mjs';
 import { appOf, walksIn } from './place.mjs';
 import { between, markWalk } from './versions.mjs';
 
-const UI = fileURLToPath(new URL('../ui/', import.meta.url));
 const MAX_BODY = 64 * 1024;
 const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look', 'judge']);
 const FIELDS = ['map', 'page', 'from', 'to', 'via', 'kind', 'text', 'walk', 'goal', 'journey', 'outcome', 'approved', 'back', 'as', 'tab', 'what', 'change', 'verdict', 'version'];
@@ -30,10 +28,10 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
   };
 
   const server = createServer((req, res) => {
-    const send = (status, body, type = 'text/html') => {
+    const send = (status, body, type = 'text/html', more = {}) => {
       res.writeHead(status, {
         'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store',
-        'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY',
+        'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', ...more,
       });
       res.end(body);
     };
@@ -63,15 +61,13 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
         return;
       }
       if (req.method !== 'GET') return send(405, 'Not allowed', 'text/plain');
-      if (pathname === '/_unmaze/unmaze.css') return send(200, readFileSync(join(UI, 'unmaze.css'), 'utf8'), 'text/css');
-      if (pathname === '/_unmaze/unmaze.js') return send(200, readFileSync(join(UI, 'unmaze.js'), 'utf8'), 'text/javascript');
       if (pathname === '/_unmaze/alive') return send(200, JSON.stringify({ session, dir }), 'application/json');
 
       const unmaze = readUnmaze(dir); // read every time, so edits show on reload
       if (pathname === '/') {
         const since = (name) => { try { return between(dir, name, null, null, session); } catch { return null; } }; // the overview does without
         const shown = unmaze.maps.find((x) => x.name === searchParams.get('map')) ?? firstMap(unmaze);
-        return send(200, overview(unmaze, analyseAll(unmaze), searchParams.get('map'), undefined, shown && since(shown.name)));
+        return send(200, dashboard(unmaze, analyseAll(unmaze), shown?.name, { since: shown && since(shown.name) }));
       }
       if (pathname === '/compare') {
         const map = unmaze.maps.find((x) => x.name === searchParams.get('map')) ?? firstMap(unmaze);
@@ -79,11 +75,11 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
         if (v?.list.length) return send(200, changed(map.name, v));
         return send(404, '<!doctype html><title>Nothing to compare</title><p>No version has been kept yet. <a href="/">Overview</a></p>');
       }
-      // Only names found on disk are served, so a path cannot leave the folder.
+      // Every page is a place in the document of its map. An address of before leads there.
       const m = pathname.match(/^\/m\/([^/]+)\/([^/]+)$/);
       const map = m && unmaze.maps.find((x) => x.name === decodeURIComponent(m[1]));
       const p = map && map.pages.find((x) => x.id === decodeURIComponent(m[2]));
-      if (p) return send(200, page(unmaze, map, p, readFileSync(join(dir, 'maps', map.name, p.id), 'utf8')));
+      if (p) return send(302, '', 'text/plain', { location: `/?map=${encodeURIComponent(map.name)}#${encodeURIComponent(p.id)}` });
       return send(404, '<!doctype html><title>Not in this map</title><p>This page is not in the map. <a href="/">Overview</a></p>');
     } catch (err) {
       if (!res.headersSent) send(500, `Unmaze could not do this: ${err.message}`, 'text/plain');
