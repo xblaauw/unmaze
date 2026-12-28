@@ -1,5 +1,6 @@
 // Draws the overview, and adds the unmaze header to a page. Deliberately plain.
 import { access, goalsOf } from './analyse.mjs';
+import { points } from './findings.mjs';
 import { drawIcon, wordOfLink, wordOfPage } from './icons.mjs';
 import { clean, nonce, policy } from './safe.mjs';
 import { clicks, esc, hint, views } from './views.mjs';
@@ -45,7 +46,7 @@ function journeyItem(j, brief, name, shared, person) {
   return `<li><p><strong>${esc(goal?.text ?? j.title)}</strong>${user ? ` (${user})` : ''}${shared ? `: ${esc(j.title)}` : ''}</p>
 ${goal?.start ? `<p>${esc(goal.start)}</p>` : ''}
 <p><button type="button" data-walk="${j.index}"${j.ok ? '' : ' disabled'}>Walk it</button>
-<button type="button" data-path="${esc(j.steps.join('|'))}" aria-pressed="false">Show intended path</button> ${j.ok ? clicks(j.clicks) : 'broken, see findings'}</p>
+<button type="button" data-path="${esc(j.steps.join('|'))}" aria-pressed="false">Show intended path</button> ${j.ok ? clicks(j.clicks) : 'broken, see "To fix" under Details'}</p>
 ${j.otherCount ? `<details><summary>${j.otherCount}${j.capped ? '+' : ''} other ${j.otherCount === 1 ? 'way' : 'ways'} to get there</summary><p>Not wrong, only not what was intended. Look for one you would rather take.</p><ul>${others}</ul>${j.otherCount > 5 ? '<p>The five shortest are shown.</p>' : ''}</details>` : ''}</li>`;
 }
 
@@ -78,6 +79,16 @@ const personOf = (brief, agreed) => (id) => {
   return drawIcon(word, { beside: name }) + esc(name);
 };
 
+/** What the check found: what counts is open, what is only good to know is folded. */
+function findingsFold(findings) {
+  const level = { error: 'Error', warn: 'Warning' };
+  const list = (g) => `<ul class="findings">${g.points.map((p) => `<li>${g.id === 'fix' ? `<strong>${level[p.level]}</strong> ` : ''}${esc(p.line)}${p.places.length ? ` (${p.places.length} places)<ul>${p.places.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`;
+  const [fix, decide, know] = points(findings);
+  return fold([fix, decide].map((g) => `${g.title} (${g.points.length})`).join(' · '),
+    [fix, decide].filter((g) => g.points.length).map((g) => `<h3>${g.title}</h3>${list(g)}`).join('')
+    + (know.points.length ? fold(know.title, list(know)) : ''));
+}
+
 const fold = (title, body) => `<details class="fold"><summary>${title}</summary>${body}</details>`;
 
 /** The map the overview starts with: the approved one, or else the first. */
@@ -98,7 +109,6 @@ export function overview(unmaze, results, current, site = SERVED) {
   const sees = (lists) => people.filter((u) => lists.every((l) => open(l, u.id))).map((u) => u.id);
   const hasNav = map.pages.some((p) => p.links.some((l) => l.global));
   const orphans = brief?.capabilities.filter((c) => !c.for.length) ?? [];
-  const level = { error: 'Error', warn: 'Warning', info: 'Note' };
   const findings = [...results.get('').findings, ...a.findings];
 
   const look = views({ map, a, brief, agreed, sees, person, site, controls: `${people.length > 1 ? `<label>See it as <select id="as"><option value="">Everyone</option>${people.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></label> ${hint('choosing a person', 'Fades the pages and links this person cannot use, and hides text that is not for them.')}` : ''}${hasNav ? ' <label class="nav-lines"><input type="checkbox" id="show-global"> Draw global nav links</label>' : ''}` });
@@ -120,7 +130,7 @@ ${look.html}
 ${several ? fold('Alternatives compared', `<div class="scroll">${compareTable(unmaze, results)}</div>`) : ''}
 ${people.length ? fold('Users', `<div class="scroll">${usersTable(a, brief, person)}</div>`) : ''}
 ${brief ? fold('Requirements', `<div class="scroll">${coverageTable(site, map, brief, agreed)}</div>${orphans.length ? `<p>Serving no requirement: ${orphans.map((c) => `${esc(c.id)} ${esc(c.text)}`).join(', ')}.</p>` : ''}`) : ''}
-${findings.length ? fold(`Findings (${findings.length})`, `<ul class="findings">${findings.map((f) => `<li><strong>${level[f.level]}</strong> ${esc(f.message)}</li>`).join('')}</ul>`) : ''}
+${findings.length ? findingsFold(findings) : ''}
 ${brief?.questions.length ? fold(`Open questions (${brief.questions.length})`, `<ul>${brief.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`) : ''}</section>
 ${site.shared ? '<section><h2>Going on with it</h2><p>This can be continued in a coding agent, from the same zip. README.txt says how.</p></section>' : `<section><h2>When you are done</h2>
 <label for="closing">Anything to add?</label><textarea id="closing" rows="3"></textarea>

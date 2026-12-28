@@ -2,7 +2,7 @@
 
 The user knows too much about their own idea to judge how it looks to a stranger. You drew the map, so you do too. This is how to find the weak places and fix them without leaning on either of you.
 
-If you can start subagents, let some that know nothing about the map try it, find the weakest place, change it and test again. Follow the loop below. It uses a dozen or more small agents, so tell the user in a sentence that you are doing it. If you cannot start subagents, fix what `check` finds and say that nobody new has tried the map.
+If you can start subagents, let some that know nothing about the map try it, find the weakest place, change it and test again. Follow the loop below. It uses a dozen or more small agents, so tell the user in a sentence that you are doing it. If you cannot start subagents, fix what `check` lists under "To fix" and say that nobody new has tried the map.
 
 When the user asks to improve an existing map or app, start here: for an app, survey it first.
 
@@ -64,7 +64,7 @@ Start four fresh agents for each version of the map, on a small, fast model, all
 
 ## The loop
 
-1. **Run `check`** and fix what it finds. This costs nothing, so do it before using any agents. When two links look alike, first ask whether both are needed.
+1. **Run `check`** and fix what is under "To fix". This costs nothing, so do it before using any agents. When two links look alike, first ask whether both are needed.
 2. **Keep something back.** With four goals or more, leave one out of the link tests until the end. With fewer, the rehearsal at the end is the only independent test, so do not skip it.
 3. **Test the map as it is**, then run `improve <map>`. It lists the weakest places first.
 4. **Take the worst one.** Say in one sentence what goes wrong there and why. If you cannot, do not change anything.

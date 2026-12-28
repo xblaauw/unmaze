@@ -121,6 +121,40 @@ test('the agreed words are hard: in the text, on every button, and not as part o
   assert.match(out, /info {2}No journey passes through Loans\. For each/);
 });
 
+test('every rule of the check has a group', async () => {
+  const { GROUPS, RULES, withGroup } = await import('../skills/unmaze/scripts/lib/findings.mjs');
+  const source = ['analyse', 'goals'].map((f) => readFileSync(join(skill, `scripts/lib/${f}.mjs`), 'utf8')).join('\n');
+  const used = new Set([...source.matchAll(/'(?:error|warn|info)', (?:rule: )?'([a-z-]+)',/g)].map((m) => m[1]));
+  assert.ok(used.size > 50);
+  assert.deepEqual([...used].sort(), Object.keys(RULES).sort());
+  for (const rule of used) for (const level of ['error', 'warn', 'info']) assert.ok(withGroup({ rule, level }).group in GROUPS, rule);
+  assert.equal(withGroup({ rule: 'shortcut', level: 'info', much: true }).group, 'decide');
+  assert.equal(withGroup({ rule: 'shortcut', level: 'info', much: false }).group, 'know');
+});
+
+test('the check and the overview show what to fix, what to decide and what is good to know', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { overview } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir, map } = library();
+  edit(join(dir, 'brief.html'), ['</ul>\n<ul id="goals">', '<li id="C2" data-for="R1">Count the tools</li></ul>\n<ul id="goals">']);
+  edit(join(map, '_journeys.html'), ['<meta name="unmaze:goals" content="G1">', '']);
+  edit(join(map, 'loan.html'), ['Take back loan', 'Take back'], ['</body>', '<a href="index.html" data-kind="action">Close</a></body>']);
+  edit(join(map, 'loan-back.html'), ['</body>', '<a href="index.html" data-kind="action">Finish</a></body>']);
+  const { status, stdout } = run(dir, 'check');
+  assert.equal(status, 0, 'warnings and questions do not fail');
+  const desk = stdout.split('\ndesk: ')[1];
+  assert.match(desk, /To fix \(1\)\n {4}WARN {2}Say on the button what it is done to, in an agreed word \(2 places\)\n +"Finish" on Loan returned\n +"Take back", "Close" on Loan\n {2}To decide \(\d+\)\n[\s\S]*C2 "Count the tools" is not on any page[\s\S]*Good to know \(\d+\)/);
+  const found = JSON.parse(run(dir, 'check', '--json').stdout).maps.desk.findings;
+  assert.ok(found.every((f) => f.level && f.rule && f.message && ['fix', 'decide', 'know'].includes(f.group)));
+
+  const unmaze = readUnmaze(dir);
+  const html = overview(unmaze, analyseAll(unmaze));
+  assert.match(html, /<summary>To fix \(1\) · To decide \(\d+\)<\/summary><h3>To fix<\/h3>[\s\S]*<h3>To decide<\/h3>[\s\S]*<details class="fold"><summary>Good to know<\/summary>/);
+  const thick = new Set([...html.matchAll(/class="node problem[^"]*" data-page="([^"]+)"|class="node problem[^>]*data-page="([^"]+)"/g)].map((m) => m[1] ?? m[2]));
+  assert.deepEqual([...thick].sort(), ['loan-back.html', 'loan.html'], 'only a page with something to fix has a thick border');
+});
+
 test('one list seen from a related thing is not a second door', () => {
   const { dir, map } = library();
   edit(join(map, 'loan.html'), ['<ul><li><a', '<ul><li><a href="loans.html">Loans of this member</a></li><li><a']);
