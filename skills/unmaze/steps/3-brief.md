@@ -5,7 +5,8 @@ The brief already holds the layers you settled. Now add the requirements and cap
 - **Match capabilities to requirements.** A requirement with no capability is a gap. A capability with no requirement is probably not needed: ask, don't assume.
 - **Share goals.** When two user types come to do the same thing, that is one goal with two users, not two goals.
 - **Make each goal checkable.** Write down the situation it starts from, what must be true at the end, and what people must have seen first. Ask the user whether the situation is real and whether that is success. See [5-improve.md](5-improve.md).
-- **Fix the words.** One name for each thing, and the names not to use for it.
+- **Fix the words.** One name for each thing, what it means, what it belongs to, and the names not to use for it.
+- **Give each word an icon**, the things and the kinds of people. A picture is recognised faster than a word. Choose them yourself: search with `icons`, in English whatever the language of the brief (`icons invoice customer "hand tool"` searches for three), and write the name in `data-icon`. All different, and simple enough to tell apart when they are tiny: the plain `file`, not `file-percent`. No questions about it: the user sees them next to the words in the browser, and can have any of them changed.
 - **Check the things** once more against the goals. Each goal is about at least one, and each thing is part of a goal. Most pages follow from them: see [reference/conventions.md](../reference/conventions.md).
 - **Choose a design system** with the user, and write it down. See below.
 - **Mark the guesses.** Put anything nobody has seen happen under open questions, starting with the one that would change the structure most.

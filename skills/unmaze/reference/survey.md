@@ -22,7 +22,7 @@ For a large system, first list the user types and main areas in a few lines, let
 ## 3. Draw what is there
 
 - One page per thing a person can be on, whatever the code calls it. One component may be three pages, and three files may be one.
-- Use the real titles and labels, letter for letter. Inconsistent names are what you are looking for. Do not tidy them up.
+- Use the real titles and labels, letter for letter. Inconsistent names are what you are looking for. Do not tidy them up. Only where the app shows the name of one thing, write which thing it is: `Open loan`.
 - Keep dead ends, duplicates and odd detours.
 - Mark who can see each page and link, as far as you can tell.
 - Say on each page where you found it, with `<meta name="unmaze:source" content="...">`: a file, an address or a screen name. This is how the changes find their way back.

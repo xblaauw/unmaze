@@ -3,21 +3,44 @@
   const C = window.UNMAZE;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  // To a browser every file of a shared zip can be a site of its own. So who is looking, and the goal they walk, travel along in the address.
+  let [view, carried] = location.hash.slice(1).split('&s=');
+  let carry = {};
+  if (C.shared && carried) try { carry = JSON.parse(decodeURIComponent(carried)) ?? {}; } catch { /* then start afresh */ }
+  const hash = (v) => (Object.keys(carry).length ? `#${v}&s=${encodeURIComponent(JSON.stringify(carry))}` : v && `#${v}`);
+  const mark = () => { try { history.replaceState(null, '', hash(view) || '#'); } catch { /* the address then stays as it was */ } };
+  const travel = (to) => (C.shared ? to.replace(/#.*$/, '') + hash('') : to);
+  if (C.shared) for (const type of ['click', 'auxclick']) {
+    addEventListener(type, (e) => {
+      const a = e.target.closest?.('a[href]'), to = a?.getAttribute('href');
+      if (to && !/^(#|[a-z][\w+.-]*:)/i.test(to)) a.setAttribute('href', travel(to));
+    }, true);
+  }
+  const travels = (k) => C.shared && (k === 'as' || k === 'walk');
   const store = {
-    get(k) { try { return JSON.parse(sessionStorage.getItem(`unmaze-${k}`)); } catch { return null; } },
-    set(k, v) { if (v == null) sessionStorage.removeItem(`unmaze-${k}`); else sessionStorage.setItem(`unmaze-${k}`, JSON.stringify(v)); },
+    get(k) { if (travels(k)) return carry[k] ?? null; try { return JSON.parse(sessionStorage.getItem(`unmaze-${k}`)); } catch { return null; } },
+    set(k, v) {
+      if (travels(k)) { if (v == null) delete carry[k]; else carry[k] = v; mark(); return; }
+      try { if (v == null) sessionStorage.removeItem(`unmaze-${k}`); else sessionStorage.setItem(`unmaze-${k}`, JSON.stringify(v)); } catch { /* then only for this page */ }
+    },
+  };
+  // How someone likes to look at a map outlives the tab.
+  const liked = {
+    get(k) { try { return localStorage.getItem(`unmaze-${k}`); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(`unmaze-${k}`, v); } catch { /* then only for now */ } },
   };
   const tab = store.get('tab') ?? Math.random().toString(36).slice(2, 8);
   store.set('tab', tab);
   const post = async (event) => {
+    if (C.shared) return; // nobody is listening, and the pages say so
     const res = await fetch('/_unmaze/event', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...event, tab }) });
     if (!res.ok) throw new Error(await res.text());
   };
   const quietly = (event) => post(event).catch(() => {}); // a missed click must not get in the way
-  const pageUrl = (map, page) => `/m/${encodeURIComponent(map)}/${encodeURIComponent(page)}`;
+  const pageUrl = (page) => C.at.pages + encodeURIComponent(page);
 
   // Explanations open on hover, focus or tap, and stay inside the window.
-  $$('.hint').forEach((h) => {
+  const explain = (h) => {
     const button = $('button', h), tip = $('[role=tooltip]', h);
     let timer, told = false;
     const hide = () => { clearTimeout(timer); h.classList.remove('open'); };
@@ -28,7 +51,7 @@
       tip.style.top = `${at.bottom + 6 + box.height > innerHeight ? Math.max(8, at.top - box.height - 6) : at.bottom + 6}px`;
       // What people have to look up is worth knowing; passing over it is not.
       clearTimeout(timer);
-      if (!told) timer = setTimeout(() => { told = true; quietly({ type: 'look', map: C.map, page: C.page ?? undefined, what: `read the explanation of ${button.getAttribute('aria-label').replace('Explain: ', '')}` }); }, 800);
+      if (!told) timer = setTimeout(() => { told = true; quietly({ type: 'look', map: C.map, page: C.page ?? undefined, what: `read the explanation of ${button.dataset.word ?? button.getAttribute('aria-label').replace('Explain: ', '')}` }); }, 800);
     };
     h.addEventListener('mouseenter', show);
     h.addEventListener('mouseleave', hide);
@@ -37,10 +60,50 @@
     button.addEventListener('click', show);
     addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
     addEventListener('scroll', hide, { passive: true });
-  });
+  };
+  $$('.hint').forEach(explain);
+
+  // The agreed words, with their meaning: marked once in the text of the page, and on hover for links.
+  function markWords() {
+    if (!C.words?.length) return;
+    const any = () => new RegExp(C.words.map((w) => `(${w.pattern})`).join('|'), 'giu');
+    const wordOf = (m) => C.words[m.slice(1, C.words.length + 1).findIndex((x) => x != null)];
+    $$('body a[href]').filter((a) => !a.closest('.unmaze-bar, .unmaze-foot')).forEach((a) => {
+      const about = new Set([...a.textContent.matchAll(any())].map(wordOf));
+      if (about.size && !a.title) a.title = [...about].map((w) => `${w.word}: ${w.about}`).join('\n');
+    });
+    const texts = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, script, style, [hidden], .unmaze-bar, .unmaze-foot')) texts.push(walker.currentNode);
+    const told = new Set();
+    for (let node of texts) {
+      let gone = 0; // the part of this text that comes before the marks made so far
+      for (const m of [...node.data.matchAll(any())]) {
+        const w = wordOf(m);
+        if (told.has(w)) continue;
+        told.add(w);
+        const word = node.splitText(m.index - gone);
+        node = word.splitText(m[0].length);
+        gone = m.index + m[0].length;
+        const mark = document.createElement('span'), button = document.createElement('button'), tip = document.createElement('span');
+        mark.className = 'hint word';
+        button.type = 'button';
+        button.dataset.word = w.word;
+        tip.id = `word-${told.size}`;
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = `${w.word}: ${w.about}`;
+        button.setAttribute('aria-describedby', tip.id);
+        word.replaceWith(mark);
+        if (!mark.closest('h1')) button.innerHTML = w.icon; // a title has its own
+        button.append(word);
+        mark.append(button, tip);
+        explain(mark);
+      }
+    }
+  }
 
   function onPage() {
-    const output = $('#unmaze-note output');
+    const output = $('.unmaze-bar output');
     const walk = () => { const w = store.get('walk'); return w && w.map === C.map ? w : null; };
     // Links in page order, before the header's own: the same order the parser counts in.
     const links = $$('body a[href]').filter((a) => !a.closest('.unmaze-bar, .unmaze-foot'));
@@ -50,7 +113,7 @@
       links.forEach((a, i) => { (a.closest('li') ?? a).hidden = !!id && C.hidden[id].includes(i); });
       // Text meant for others goes too, so each person reads only their own page.
       $$('[data-users]:not(a)').forEach((n) => { n.hidden = !!id && !n.dataset.users.split(/[\s,]+/).some((u) => C.kinds[id].includes(u)); });
-      $('#unmaze-as').textContent = !id ? '' : C.pages[C.page].includes(id) ? `As ${C.people[id]}` : `${C.people[id]} cannot open this page`;
+      $('#unmaze-as').innerHTML = !id ? '' : C.pages[C.page].includes(id) ? `As ${C.named[id]}` : `${C.named[id]} cannot open this page`;
     };
     const showWalk = () => {
       showAs();
@@ -65,6 +128,9 @@
       quietly({ type: 'visit', map: C.map, page: C.page, walk: walk()?.id, via: via?.label, from: via?.from, back });
     };
     showWalk();
+    $$('h1').find((h) => !h.closest('.unmaze-bar, .unmaze-foot'))?.insertAdjacentHTML('afterbegin', C.icons.title);
+    links.forEach((a, i) => a.insertAdjacentHTML('afterbegin', C.icons.links[i] ?? ''));
+    markWords();
     visit(performance.getEntriesByType('navigation')[0]?.type === 'back_forward');
     addEventListener('pageshow', (e) => { if (e.persisted) { showWalk(); visit(true); } });
 
@@ -83,7 +149,7 @@
       } else store.set('via', { from: C.page, label });
     });
 
-    $('#unmaze-note').addEventListener('submit', async (e) => {
+    $('#unmaze-note')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = $('#unmaze-text');
       const text = input.value.trim();
@@ -102,13 +168,15 @@
         await post({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, page: C.page, outcome: b.dataset.end });
       } catch { output.textContent = 'Not saved: Unmaze is not running.'; return; }
       store.set('walk', null);
-      location.href = `/?map=${encodeURIComponent(C.map)}`;
+      location.href = travel(C.at.overview);
     }));
   }
 
   function onOverview() {
     const look = (what) => quietly({ type: 'look', map: C.map, what });
-    quietly({ type: 'overview', map: C.map, as: store.get('as') ?? undefined });
+    // Start as the person who comes first: text for several people at once is hard to read. '' is a choice for everyone.
+    if (store.get('as') == null && C.first) store.set('as', C.first);
+    quietly({ type: 'overview', map: C.map, as: store.get('as') || undefined });
     addEventListener('pageshow', (e) => { if (e.persisted) { quietly({ type: 'overview', map: C.map, back: true }); showPending(); } });
 
     // Few people say when they are done, so ask when they come back.
@@ -127,53 +195,275 @@
     }));
     $$('details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) look(`opened "${$('summary', d).textContent.trim()}"`); }));
 
-    const svg = $('.map svg');
+    const root = $('#views');
     const pick = $('#as');
+    const mine = (list) => !pick?.value || list.includes(pick.value);
+    const links = C.links.map((l, i) => ({ ...l, i }));
+    const esc = (s) => { const el = document.createElement('i'); el.textContent = s; return el.innerHTML; };
+    const nodes = $$('.node', root), edges = $$('.edge', root), boxes = $$('.box', root);
+    const has = (box, id) => box.dataset.pages?.split(' ').includes(id);
+    const home = (id) => boxes.find((b) => has(b, id));
+    // The links behind a line of Groups or Network, where the menu has lines of its own. The first one says which way is forth.
+    const behindLine = ({ dataset: { links: list, from, to }, classList }) => (list ? list.split(' ').map((i) => links[i])
+      : links.filter((l) => l.global === classList.contains('global') && ((l.from === from && l.to === to) || (l.from === to && l.to === from))));
+    const goesForth = (line, l) => (line.dataset.links ? home(l.from) === home(behindLine(line)[0].from) : l.from === line.dataset.from);
+
     const showAs = () => {
-      const id = pick?.value;
-      $$('[data-for]', svg).forEach((n) => n.classList.toggle('shut', !!id && !n.dataset.for.split(' ').includes(id)));
+      $$('[data-for]', root).forEach((n) => n.classList.toggle('shut', !mine(n.dataset.for.split(' '))));
+      $$('.flow', root).forEach((f) => {
+        const n = f.dataset.links.split(' ').filter((i) => mine(C.links[i].for)).length;
+        f.classList.toggle('none', !n);
+        if ($('text', f)) $('text', f).textContent = n;
+        else $('path:not(.reach)', f).setAttribute('stroke-width', Math.min(9, 0.6 + n * 0.7));
+      });
+      // An arrowhead is there when this person has a link that way. Without it, the line goes on up to the block.
+      $$('.flow, .edge[data-both]', root).forEach((x) => {
+        const line = $('path:not(.reach)', x), own = behindLine(x).filter((l) => mine(l.for));
+        if (!line) return;
+        const gone = (end, forth) => {
+          const has = own.some((l) => goesForth(x, l) === forth);
+          line.style[end === 'marker-end' ? 'markerEnd' : 'markerStart'] = has ? '' : 'none';
+          return !has && line.hasAttribute(end);
+        };
+        const d = (line.dataset.d ??= line.getAttribute('d')), at = d.match(/-?[\d.]+/g).map(Number), n = at.length;
+        const head = +$('marker', x.closest('svg')).getAttribute('markerWidth');
+        const on = (i, j) => { const by = head / (Math.hypot(at[i] - at[j], at[i + 1] - at[j + 1]) || 1); return `${at[i] + (at[i] - at[j]) * by} ${at[i + 1] + (at[i + 1] - at[j + 1]) * by}`; };
+        line.setAttribute('d', `${gone('marker-start', false) ? `M${on(0, 2)}L${d.slice(1)}` : d}${gone('marker-end', true) ? `L${on(n - 2, n - 4)}` : ''}`);
+      });
+      $$('.count', root).forEach((t) => { t.textContent = t.closest('.box').dataset.pages.split(' ').filter((id) => mine(C.pages[id].for)).length; });
     };
     if (pick) {
       const wanted = store.get('as');
       if ([...pick.options].some((o) => o.value === wanted)) pick.value = wanted;
-      pick.addEventListener('change', () => { store.set('as', pick.value || null); showAs(); look(`looked as ${pick.selectedOptions[0].textContent}`); });
+      pick.addEventListener('change', () => { store.set('as', pick.value); showAs(); again(); look(`looked as ${pick.selectedOptions[0].textContent}`); });
     }
-    showAs();
-    const nodes = $$('.node', svg), edges = $$('.edge', svg);
+
+    // The path of a goal, the same in every view.
     let traced = null;
     const clear = () => {
-      svg.classList.remove('tracing');
-      [...nodes, ...edges].forEach((n) => n.classList.remove('on'));
-      nodes.forEach((n) => { $('.step', n).textContent = ''; });
+      root.classList.remove('tracing');
+      $$('.on', root).forEach((n) => n.classList.remove('on'));
+      $$('.step', root).forEach((n) => { n.textContent = ''; });
+      $$('.said', root).forEach((g) => g.replaceChildren());
     };
     const trace = (path) => {
       clear();
       if (!path) return;
-      svg.classList.add('tracing');
+      root.classList.add('tracing');
+      $$('.way', root).forEach((w) => w.classList.toggle('on', w.dataset.way === path.join('|')));
       path.forEach((id, i) => {
-        const node = nodes.find((n) => n.dataset.page === id);
-        if (node) {
+        for (const node of nodes.filter((n) => n.dataset.page === id)) {
           const step = $('.step', node);
+          if (!step) continue;
           node.classList.add('on');
           step.textContent += `${step.textContent ? ', ' : ''}${i + 1}`;
         }
-        edges.find((x) => x.dataset.from === id && x.dataset.to === path[i + 1])?.classList.add('on');
+        boxes.filter((b) => has(b, id)).forEach((b) => b.classList.add('on'));
+        const next = path[i + 1];
+        const leads = (x) => ('both' in x.dataset ? behindLine(x).some((l) => l.from === id && l.to === next) : x.dataset.from === id && x.dataset.to === next)
+          || x.dataset.links?.split(' ').some((l) => C.links[l].from === id && C.links[l].to === next);
+        edges.filter(leads).forEach((x) => x.classList.add('on'));
       });
     };
-    nodes.forEach((n) => {
-      const near = () => { clear(); edges.forEach((x) => x.classList.toggle('on', x.dataset.from === n.dataset.page)); };
-      for (const on of ['mouseenter', 'focus']) n.addEventListener(on, near);
-      for (const off of ['mouseleave', 'blur']) n.addEventListener(off, () => trace(traced));
+
+    // What is behind a page, a box or an arrow. It stays until something else is chosen.
+    const behind = $('#behind');
+    let chosen = null;
+    const chip = (id) => C.pages[id].chip;
+    const rows = (list, both) => `<ul>${list.map((l) => `<li>${both || both == null ? chip(l.from) : ''}<span class="via">${esc(l.label)}</span>${both || both === false ? chip(l.to) : ''}</li>`).join('')}</ul>`;
+    const block = (title, list, both) => (list.length ? `<div><h4>${title} (${list.length})</h4>${rows(list, both)}</div>` : '');
+    const say = (title, body) => {
+      behind.innerHTML = `<button type="button" class="shut-it" aria-label="Close">×</button><h3>${title}</h3>${body}`;
+      behind.hidden = false;
+      $('.shut-it', behind).addEventListener('click', () => choose(null));
+    };
+    const usable = () => links.filter((l) => !l.global && mine(l.for));
+    const choose = (what) => {
+      chosen = what;
+      $$('.chosen', root).forEach((n) => n.classList.remove('chosen'));
+      behind.hidden = !what;
+      if (!what) { trace(traced); return; }
+      what.el.classList.add('chosen');
+      light(what);
+      if (what.page) {
+        const p = C.pages[what.page];
+        say(esc(p.title), `<p>${esc(p.about)} <a href="${pageUrl(what.page)}">Open this page</a> <button type="button" id="to-focus">Put it in Focus</button></p><div class="sides">${block('Leads here', usable().filter((l) => l.to === what.page), null)}${block('Leads to', usable().filter((l) => l.from === what.page), false)}</div>`);
+        $('#to-focus').addEventListener('click', () => { focusOn(what.page); show('focus', true); });
+      } else if (what.box) {
+        const inside = what.box.dataset.pages.split(' ');
+        const [from, to] = [(l) => inside.includes(l.from), (l) => inside.includes(l.to)];
+        say(esc(what.box.dataset.name), `<div class="way">${inside.filter((id) => mine(C.pages[id].for)).map(chip).join(' ')}</div><div class="sides">${block('Leads here', usable().filter((l) => to(l) && !from(l)), true)}${block('Leads to', usable().filter((l) => from(l) && !to(l)), true)}${block('Between these pages', usable().filter((l) => from(l) && to(l)), true)}</div>`);
+      } else {
+        const seen = behindLine(what.line).filter((l) => mine(l.for)), forth = (l) => goesForth(what.line, l);
+        const [one, two] = what.line.dataset.ends?.split('|') ?? [C.pages[what.line.dataset.from].title, C.pages[what.line.dataset.to].title];
+        say(`${esc(one)} and ${esc(two)}`, `<div class="sides">${block(`To ${esc(two)}`, seen.filter(forth), true)}${block(`To ${esc(one)}`, seen.filter((l) => !forth(l)), true)}</div>`);
+      }
+      showAs();
+      const [low, top] = [what.el.getBoundingClientRect().bottom, behind.getBoundingClientRect().top];
+      if (low > top) scrollBy({ top: low - top + 24 });
+    };
+
+    /** Lights up what belongs to a page, a box or a line, and writes the texts of the links beside it. */
+    const light = ({ el, page, box, line }) => {
+      clear();
+      const view = el.closest('svg');
+      const own = $$('.edge', view);
+      if (line) { own.filter((x) => x === line || (line.dataset.links && x.dataset.links === line.dataset.links)).forEach((x) => x.classList.add('on')); return; }
+      const word = el.dataset.word;
+      const touches = (x) => (word ? x.dataset.word === word || x.dataset.of === word
+        : box ? x.dataset.links.split(' ').some((i) => has(box, C.links[i].from) || has(box, C.links[i].to))
+          : 'both' in x.dataset ? [x.dataset.from, x.dataset.to].includes(page) && (!x.classList.contains('global') || root.classList.contains('show-global'))
+            : x.dataset.from === page);
+      const lit = own.filter((x) => touches(x) && !x.classList.contains('shut'));
+      lit.forEach((x) => x.classList.add('on'));
+      if (view.dataset.view !== 'network') return;
+      root.classList.add('tracing');
+      el.classList.add('on');
+      const ends = new Set(lit.flatMap((x) => [x.dataset.from, x.dataset.to]));
+      ends.delete(page);
+      for (const node of $$('.node', view).filter((n) => ends.has(n.dataset.page))) {
+        node.classList.add('on');
+        if (view.classList.contains('small') || node.classList.contains('shut')) continue;
+        const text = (list, arrow) => { if (!list.length) return []; const all = [...new Set(list.map((l) => l.label))].filter((x) => x !== C.pages[list[0].to].title); return all.length ? [`${arrow} ${all.join(' / ')}`] : []; };
+        const id = node.dataset.page, r = $('rect', node);
+        const seen = lit.flatMap(behindLine).filter((l) => mine(l.for));
+        const said = [...text(seen.filter((l) => l.from === page && l.to === id), '→'), ...text(seen.filter((l) => l.from === id && l.to === page), '←')];
+        said.forEach((line, i) => {
+          const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          t.setAttribute('x', +r.getAttribute('x') + 2);
+          t.setAttribute('y', +r.getAttribute('y') + +r.getAttribute('height') + 13 + i * 13);
+          t.textContent = line.length > 30 ? `${line.slice(0, 29).trimEnd()}…` : line;
+          $('.said', view).append(t);
+        });
+      }
+    };
+    const rest = () => { if (chosen) light(chosen); else trace(traced); };
+    const near = (el, what) => {
+      for (const on of ['mouseenter', 'focus']) el.addEventListener(on, () => light(what));
+      for (const off of ['mouseleave', 'blur']) el.addEventListener(off, rest);
+    };
+    const click = (el, what) => {
+      el.addEventListener('click', (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        choose(what);
+      });
+      if (el.tagName !== 'a') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(what); } });
+    };
+    $$('svg .node:not(.row)', root).forEach((n) => {
+      const what = { el: n, page: n.dataset.page };
+      near(n, what);
+      if (n.closest('[data-view=network]')) click(n, what);
     });
+    $$('[data-view=groups] .box', root).forEach((b) => { near(b, { el: b, box: b }); click(b, { el: b, box: b }); });
+    $$('[data-view=words] .box', root).forEach((b) => near(b, { el: b }));
+    $$('.flow, .edge[data-both]', root).forEach((x) => { near(x, { el: x, line: x }); click(x, { el: x, line: x }); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && chosen) choose(null); });
+
+    // The name of a tile that only has an icon.
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.hidden = true;
+    root.append(tip);
+    const name = (e) => {
+      const el = root.classList.contains('icons-only') && e.target.closest?.('[data-tip]');
+      tip.hidden = !el;
+      if (!el) return;
+      tip.textContent = el.dataset.tip;
+      const at = el.getBoundingClientRect(), box = tip.getBoundingClientRect();
+      tip.style.left = `${Math.max(8, Math.min(at.left, innerWidth - box.width - 8))}px`;
+      tip.style.top = `${at.top - box.height - 6 < 0 ? at.bottom + 6 : at.top - box.height - 6}px`;
+    };
+    for (const type of ['mouseover', 'focusin']) root.addEventListener(type, name);
+    for (const type of ['mouseleave', 'focusout']) root.addEventListener(type, () => { tip.hidden = true; });
+    addEventListener('scroll', () => { tip.hidden = true; }, { passive: true, capture: true });
+
+    // Focus: one page in the middle, and a way back to where you were.
+    let trail = (store.get('trail') ?? []).filter((id) => C.pages[id]);
+    if (!trail.length) trail = [C.pages['index.html'] ? 'index.html' : Object.keys(C.pages)[0]];
+    const focusOn = (id) => { trail = [...trail, id].slice(-12); drawFocus(); };
+    const drawFocus = () => {
+      store.set('trail', trail);
+      const id = trail[trail.length - 1], p = C.pages[id];
+      const order = { go: 0, action: 1, redirect: 2, back: 3 };
+      const joined = (list, end) => [...new Set(list.map((l) => l[end]))].map((other) => ({ other, list: list.filter((l) => l[end] === other) })).sort((a, b) => order[a.list[0].kind] - order[b.list[0].kind]);
+      const side = (list, end, menu) => (list.length ? `<ul>${joined(list, end).map(({ other, list: ls }) => {
+        const via = `<span class="via${ls.every((l) => l.kind === 'back') ? ' back' : ''}">${esc([...new Set(ls.map((l) => l.label))].join(' / '))}</span>`;
+        return `<li>${end === 'from' ? chip(other) + via : via + chip(other)}</li>`;
+      }).join('')}</ul>` : menu ? '' : '<p>Nothing.</p>');
+      const menu = Object.keys(C.pages).filter((x) => C.pages[x].nav && x !== id && mine(C.pages[x].for));
+      $('#view-focus .map').innerHTML = `<p class="trail"><button type="button"${trail.length > 1 ? '' : ' disabled'}>← Back</button> ${trail.slice(-6, -1).map((x) => esc(C.pages[x].title)).join(' → ')}</p>
+<div class="focus"><section><h3>Leads here</h3>${p.nav ? '<p>Every page, by the global nav.</p>' : ''}${side(usable().filter((l) => l.to === id), 'from', p.nav)}</section>
+<div class="middle">${p.chip}<p>${esc(p.about)}</p>${mine(p.for) ? '' : `<p><strong>${esc(pick.selectedOptions[0].textContent)} cannot open this page.</strong></p>`}<p><a href="${pageUrl(id)}">Open this page</a></p></div>
+<section><h3>From here</h3>${side(usable().filter((l) => l.from === id), 'to', menu.length)}${menu.length ? `<p>By the global nav:</p><div class="way">${menu.map(chip).join(' ')}</div>` : ''}</section></div>`;
+      $('.trail button').addEventListener('click', () => { trail.pop(); drawFocus(); });
+      $$('.focus a.node').forEach((a) => a.addEventListener('click', (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || a.dataset.page === id) return;
+        e.preventDefault();
+        focusOn(a.dataset.page);
+        $('.middle a.node').focus({ preventScroll: true });
+      }));
+    };
+    const again = () => { drawFocus(); if (chosen) choose(chosen); };
+
+    // One view at a time.
+    const tabs = $$('[role=tab]', root);
+    const show = (wanted, asked) => {
+      const tab = tabs.find((t) => t.id === `tab-${wanted}`) ?? tabs[0];
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', on);
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+      root.dataset.view = tab.id.slice(4);
+      // On a small screen, begin where people do.
+      const start = $$(`[data-view=${root.dataset.view}] [data-page="index.html"]`, root).find((n) => n.closest('svg')?.getClientRects().length), map = start?.closest('.map');
+      if (map) map.scrollLeft += start.getBoundingClientRect().left - map.getBoundingClientRect().left - map.clientWidth / 3;
+      choose(null);
+      if (!asked) return;
+      liked.set('view', root.dataset.view);
+      view = root.dataset.view;
+      mark();
+      look(`looked at the view ${$('strong', tab).textContent}`);
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t.id.slice(4), true));
+      t.addEventListener('keydown', (e) => {
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (to == null) return;
+        e.preventDefault();
+        const next = tabs[(to + tabs.length) % tabs.length];
+        next.focus();
+        show(next.id.slice(4), true);
+      });
+    });
+    const only = $('#icons-only');
+    const setIcons = () => { root.classList.toggle('icons-only', !!only?.checked); choose(null); };
+    if (only) {
+      only.checked = liked.get('icons') === '1';
+      only.addEventListener('change', () => { liked.set('icons', only.checked ? '1' : ''); setIcons(); look(only.checked ? 'showed icons only' : 'showed icons and titles'); });
+    }
+    const bar = $('.unmaze-bar');
+    const below = () => root.style.setProperty('--bar', `${bar.offsetHeight}px`);
+    addEventListener('resize', below);
+    below();
+    showAs();
+    drawFocus();
+    setIcons();
+    show(view || liked.get('view'));
+
     $$('[data-path]').forEach((b) => b.addEventListener('click', () => {
       const same = traced?.join('|') === b.dataset.path;
       traced = same ? null : b.dataset.path.split('|');
       $$('[data-path]').forEach((x) => x.setAttribute('aria-pressed', String(!same && x === b)));
-      trace(traced);
-      if (!same) look(`showed the path ${b.dataset.path.split('|').join(' > ')}`);
-      if (!same) $('.map').scrollIntoView({ block: 'center' });
+      choose(null);
+      if (same) return;
+      look(`showed the path ${b.dataset.path.split('|').join(' > ')}`);
+      if (root.dataset.view === 'focus') focusOn(traced[0]);
+      ($('.way.on', $('[role=tabpanel]:not([hidden])', root)) ?? $('[role=tabpanel]:not([hidden]) .map', root)).scrollIntoView({ block: 'center' });
     }));
-    $('#show-global')?.addEventListener('change', (e) => svg.classList.toggle('show-global', e.target.checked));
+    $('#show-global')?.addEventListener('change', (e) => root.classList.toggle('show-global', e.target.checked));
 
     $$('[data-walk]').forEach((b) => b.addEventListener('click', async () => {
       const journey = Number(b.dataset.walk), j = C.journeys[journey];
@@ -182,9 +472,10 @@
       try { await post({ type: 'walk-start', walk: id, map: C.map, goal: j.goal, journey, as }); } catch { alert('Unmaze is not running.'); return; }
       store.set('walk', { id, map: C.map, goal: j.goal, title: j.title, situation: j.situation });
       store.set('as', as);
-      location.href = pageUrl(C.map, j.start);
+      location.href = travel(pageUrl(j.start));
     }));
 
+    if (C.shared) return;
     const closing = $('#closing');
     closing.value = store.get('closing') ?? '';
     closing.addEventListener('input', () => store.set('closing', closing.value));

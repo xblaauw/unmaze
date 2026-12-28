@@ -16,11 +16,11 @@ With more than one user type, read [reference/growth.md](../reference/growth.md)
 
 In the map's first paragraph, say in one sentence what it bets on and what it gives up.
 
-Be quick and rough. Each page is a title, which is the kind of page in the words of the brief ("Invoice", not "Invoice 2041, Jansen"), a sentence or two, a short list of what it will contain, and its links. No styling, no scripts, and no sample data beyond one believable example per list. Start with the pages the goals need, and add others only when something requires them.
+Be quick and rough. Each page is a title, which is the kind of page in the words of the brief ("Invoice", not "Invoice 2041, Jansen"), what it is, what is on it, and where you can go. Every page says in its text, not only in its title and links, which of the agreed things or people it is about. No styling, no scripts, and no examples: see [reference/format.md](../reference/format.md). Start with the pages the goals need, and add others only when something requires them.
 
 Run `gaps <map>` too: it shows who can open what, and which moments no page tells anyone about.
 
-Then write the intended journeys. Start each one where the person is when they think of it, usually Home or an email, and not on the page where it ends. Run `check`. Fix every error. For each warning, fix it or be ready to say why it is right. Read the notes too: they show routes that are possible but that you did not plan.
+Then write the intended journeys. Start each one where the person is when they think of it, usually Home or an email, and not on the page where it ends. End it on a page that says it is done. Run `check`. Fix every error. For each warning, fix it or be ready to say why it is right. Read the notes too: they show routes that are possible but that you did not plan, and pages that no journey passes. For each of those pages, add the goal it serves, asking the user when it is new, or name the list or thing that needs it. Otherwise drop the page.
 
 An idea parked in step 1 may have its turn now. Look at the list, and tell the user which ones you used.
 
