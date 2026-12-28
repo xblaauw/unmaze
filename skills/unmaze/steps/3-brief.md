@@ -9,7 +9,7 @@ The brief already holds the layers you settled. Now add the requirements and cap
 - **Check the things** once more against the goals. Each goal is about at least one, and each thing is part of a goal. Most pages follow from them: see [reference/conventions.md](../reference/conventions.md).
 - **Choose a design system** with the user, and write it down. See below.
 - **Mark the guesses.** Put anything nobody has seen happen under open questions, starting with the one that would change the structure most.
-- **Keep the first version small.** For a new app, choose the few goals without which it has no reason to exist, and map only those. Put the others under what may change, so the structure leaves room for them.
+- **Keep the first version small.** For a new app, choose the few goals without which it has no reason to exist. Put the others under what may change, so the structure leaves room for them.
 - **Record what may change** and each decision with its reason. Whoever extends this in a year has only that to go on.
 
 Then take the open questions **one at a time**, each with your best guess. This is often where the best information comes out. Stop when the rest would not change the structure.

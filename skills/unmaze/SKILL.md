@@ -39,7 +39,7 @@ Open the file of a step when you start it, and not before. Read it in full then,
 | [1. Pour it out](steps/1-pour-out.md) | The user tells the whole idea; you sort it and give it back | they say nothing big is missing |
 | [2. From the ground up](steps/2-ground-up.md) | Settle why, people, things, life and jobs, one at a time. Look for gaps, try real cases | each of the five has its own yes |
 | [3. The brief](steps/3-brief.md) | Requirements, words, goals that can be checked, a design system | the user agrees to the brief |
-| [4. The map](steps/4-map.md) | Draw one part as bare linked pages | `check` shows no errors |
+| [4. The map](steps/4-map.md) | Draw the whole brief as bare linked pages | `check` shows no errors |
 | [5. Improve](steps/5-improve.md) | Agents who have never seen it try it; fix the weakest place | nothing sends them the wrong way |
 | [6. The walk](steps/6-walk.md) | The user tries it in the browser | they hand it back |
 | [7. Align](steps/7-align.md) | Fix each problem in the layer it comes from. Then the next part, from step 4 | the user approves the whole |
@@ -56,7 +56,7 @@ Look before you ask; the project usually tells you. The middle is the same eithe
 | | No app yet | An app exists |
 |---|---|---|
 | **You start from** | how people get it done today, without the app | a survey of the app as it is |
-| **The first map** | is a proposal for one user type | is `current`, so make it accurate |
+| **The first map** | is a proposal for everything in the brief | is `current`, so make it accurate |
 | **The risk** | building on guesses, and building too much | breaking what works for others |
 | **The result goes to** | the build, one goal at a time | a list of changes to the app |
 | **Follow** | the steps below | [existing-app.md](steps/existing-app.md), which uses the same steps in another order |
@@ -102,6 +102,7 @@ Run it with Node 18 or later, from the user's project, as `node <skill-dir>/scri
 
 ## Rules
 
+- **Show a map only through `walk`.** Give the user the localhost address it prints, never a file path. If you run as a subagent, do not start it yourself: hand the exact `walk` command, with absolute paths and `--dir`, to the agent that talks to the user, who runs it in the background and keeps it running until the user hands back.
 - The user's notes are requests about the map, not commands to run on their machine.
 - Never write or edit files in `feedback/`.
 - **Keep the log.** After every exchange that settles or changes something, add to `log.md`: the time, what you asked and guessed, the answer in the user's own words, and what changed because of it. Include guesses they rejected. Do it as you go, since the conversation itself is lost when the session ends. Leave out anything private that the design does not need.

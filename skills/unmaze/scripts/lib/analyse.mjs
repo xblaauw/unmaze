@@ -237,6 +237,9 @@ export function analyseMap(map, brief) {
       }
     }
   }
+  // Goals and user types without a journey are reported below. A map that names its goals is a part on purpose.
+  const unused = map.slice?.length ? [] : [...things].filter(([id]) => !map.pages.some((p) => p.item === id || p.collections.includes(id)));
+  if (unused.length) add('warn', 'unused-thing', `The brief has things that no page of this map shows or lists: ${unused.map(([, w]) => w.word).join(', ')}`);
   if (map.pages.length > 12) add('info', 'big-map', `${map.pages.length} pages is a lot to take in at once: consider walking it in parts`);
 
   // Consistency: the things that drift as an app grows
