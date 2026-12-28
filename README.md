@@ -45,12 +45,21 @@ Step 5 works best when your agent can start subagents. Without them, the skill s
 
 ## Share it
 
-Ask your agent to share the map. It makes one zip that you can send to anybody:
+**In a chat, to somebody on a phone.** Ask for "something I can send on Telegram", or any other chat app. You get a folder with loose files, to send as they are:
+
+- at most ten pictures that tell the story: what it is for, the words, the parts, and the paths people take
+- a PDF with every goal, every word and the names of all pages
+- one html file to click through the app, which needs no internet
+- a short message to paste with it
+
+The pictures are drawn by your own browser, which opens for a moment. Nothing is installed or sent.
+
+**As a zip, to look at on a computer or to go on with.** Ask your agent to share the map. It makes one zip that you can send to anybody:
 
 - **To look at:** unzip it and double-click `open-me.html`. The whole map opens in the browser, with every view and page, and goals to walk. No installation, no server, no internet.
 - **To go on with:** in an agent that has this skill, `/unmaze unmaze-tools-work-003-kim.zip`. It picks up where you were.
 
-There are three kinds, and your agent asks which one you want:
+There are three kinds of zip, and your agent asks which one you want:
 
 - **Result:** only to look at.
 - **Work:** one version, also to go on with. It adds the brief, the maps, your idea and the log of the conversation. The last two are in your own words, and can be left out.
