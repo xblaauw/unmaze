@@ -1,8 +1,8 @@
 // The work list: what to do to the real system to get from one map to another.
 
 const uniq = (a) => [...new Set(a)];
-const everyone = (users) => (users.length ? users.join(', ') : 'everyone');
-const same = (x, y) => [...x].sort().join('|') === [...y].sort().join('|');
+export const everyone = (users) => (users.length ? users.join(', ') : 'everyone');
+export const same = (x, y) => [...x].sort().join('|') === [...y].sort().join('|');
 
 /** Pairs up links, so one that only changed its label or audience is one change and not two. */
 function diffLinks(before, after) {
@@ -16,7 +16,7 @@ function diffLinks(before, after) {
   return { gone, added, altered };
 }
 
-const once = (links) => {
+export const once = (links) => {
   const seen = new Map(links.map((l) => [JSON.stringify([l.to, l.label, l.when, l.users]), l]));
   return [...seen.values()];
 };

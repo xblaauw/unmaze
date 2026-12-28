@@ -1,18 +1,19 @@
 // Turns the event journal of an exploring session into something an agent can act on.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { actionsOf, goalsOf } from './analyse.mjs';
 import { follow, isFormal } from './goals.mjs';
+import { readJson, walksIn } from './place.mjs';
 
 export function sessionFiles(dir) {
-  const base = join(dir, 'feedback');
+  const base = walksIn(dir);
   if (!existsSync(base)) return [];
   return readdirSync(base).sort().map((f) => (f.endsWith('.jsonl') ? join(base, f) : join(base, f, 'events.jsonl'))).filter((f) => existsSync(f));
 }
 
 export function readEvents(file) {
   return readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
-    try { return [JSON.parse(line)]; } catch { return []; } // a crash can cut the last line short
+    try { return [JSON.parse(line)].filter((e) => e && typeof e === 'object'); } catch { return []; } // a crash can cut the last line short
   });
 }
 
@@ -50,6 +51,7 @@ export function timeline(unmaze, events) {
       'walk-end': () => `ended ${e.goal}: ${e.outcome}`,
       overview: () => `looked at the overview of ${e.map}`,
       look: () => `${e.what} (${e.map})`,
+      judge: () => `said ${e.verdict || 'nothing yet'} to the change "${e.change}"${e.text ? `: ${e.text}` : ''}`,
       prefer: () => `prefers ${e.map}`,
       'hand-back': () => (e.approved ? `approved ${e.map}` : 'handed back'),
     }[e.type]?.() ?? e.type;
@@ -66,7 +68,8 @@ export function report(unmaze, file) {
   const quote = (s) => String(s).split('\n').map((l) => `  > ${l}`).join('\n');
   const mins = events.length ? Math.round((Date.parse(events[events.length - 1].t) - Date.parse(events[0].t)) / 60000) : 0;
 
-  out.push(`# Unmaze session`, '', `${events.length} events over ${mins} min. Raw: ${file}`, '');
+  const { author } = readJson(join(dirname(file), 'walk.json'));
+  out.push(`# Unmaze session`, '', ...(typeof author === 'string' ? [`Walked by ${author}.`] : []), `${events.length} events over ${mins} min. Raw: ${file}`, '');
 
   const end = events.filter((e) => e.type === 'hand-back').pop();
   out.push('## Verdict', '');
@@ -128,6 +131,11 @@ export function report(unmaze, file) {
       out.push(`- ${n.map ? `"${n.map}"` : 'Overview'}${n.page ? `, ${name(n.map, n.page)} (${n.page})` : ''}${n.goal ? `, while trying ${n.goal}` : ''}`, quote(n.text));
     }
   }
+
+  // The last answer counts: people change their mind while they go through the list.
+  const judged = [...new Map(events.filter((e) => e.type === 'judge').map((e) => [`${e.map} ${e.version} ${e.change}`, e])).values()].filter((e) => e.verdict || e.text);
+  if (judged.length) out.push('', '## What they said about the changes', '');
+  for (const e of judged) out.push(`- ${{ yes: 'YES', no: 'NO' }[e.verdict] ?? 'No answer'}: ${e.change} ("${e.map}", ${e.version === 'now' ? 'not kept as a version yet' : `version ${e.version}`})`, ...(e.text ? [quote(e.text)] : []));
 
   const people = new Map((unmaze.brief?.users ?? []).map((u) => [u.id, u.name]));
   const untried = [...maps.values()].filter((m) => walks.some((w) => w.map === m.name)).flatMap((m) => m.journeys.flatMap((j) => {

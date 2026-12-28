@@ -40,6 +40,9 @@ const KINDS = { list: 'a list', one: 'one of them', add: 'adds one', change: 'ch
 const MARKS = { list: 'M1 2h10M1 6h10M1 10h10', one: 'M2 1h8v10h-8z', add: 'M6 1v10M1 6h10', change: 'M1.5 10.5l.7-2.9 6-6 2.2 2.2-6 6z' };
 const mark = (kind, x, y) => (kind ? `<svg class="mark"${x == null ? '' : ` x="${x}" y="${y}"`} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="${MARKS[kind]}"/></svg>` : '');
 
+/** A name, and when versions are compared also the ones it had. The browser shows the one of the version it is on. */
+const named = (name, names, draw) => (names ? names.map((n) => `<g data-in="${n.in.join(' ')}">${draw(n.text)}</g>`).join('') : draw(name));
+
 /** Breaks a title over at most two lines. */
 function twoLines(s, n) {
   if (s.length <= n) return [s];
@@ -62,7 +65,7 @@ function model({ map, a, brief, agreed, sees, site }) {
   const inNav = new Set(map.pages.flatMap((p) => p.links.filter((l) => l.global).map((l) => l.to)));
   const pages = new Map(map.pages.map((p) => {
     const word = wordOfPage(p, agreed), kind = kindOf(p, map, brief);
-    return [p.id, { id: p.id, p, title: p.title, word, kind, lost: !a.dist.has(p.id), problem: problems.has(p.id), inNav: inNav.has(p.id), for: sees([p.users]),
+    return [p.id, { id: p.id, p, title: p.title, names: p.names, word, kind, lost: !a.dist.has(p.id), problem: problems.has(p.id), inNav: inNav.has(p.id), for: sees([p.users]),
       tip: `${p.title}${word?.icon && kind ? ` (${KINDS[kind]})` : ''}` }];
   }));
   // Without its title, a page with the same icon and mark as another one looks the same. Those keep a name.
@@ -73,7 +76,7 @@ function model({ map, a, brief, agreed, sees, site }) {
     const target = byId.get(l.to);
     const example = target.item && l.kind === 'go' && !l.global && !agreed.some((w) => w.id === target.item && says(l.label, w));
     const label = example ? target.title : l.label;
-    return { from: p.id, to: l.to, label: l.when ? `${label} (${l.when})` : label, kind: l.kind, global: l.global, for: sees([p.users, l.users, target.users]) };
+    return { from: p.id, to: l.to, label: l.when ? `${label} (${l.when})` : label, kind: l.kind, global: l.global, in: l.in, for: sees([p.users, l.users, target.users]) };
   }));
   return { map, site, pages, links, icon: (id, o) => drawIcon(pages.get(id).word, { beside: pages.get(id).title, ...o }) };
 }
@@ -82,11 +85,10 @@ function model({ map, a, brief, agreed, sees, site }) {
 function block(m, page, { x, y, w, h, small, tags, lines }) {
   const icon = m.icon(page.id, small ? { beside: page.word?.word, x: x + (page.kind ? 14 : 26), y: y + 6, size: 24 } : { x: x + 9, y: y + (h - 28) / 2, size: 28 });
   const left = x + (icon ? 46 : 10);
-  const rows = twoLines(page.title, small ? 12 : lines ?? 99);
   const tag = (s, at) => `<text class="tag" x="${x + w / 2}" y="${y + at}" text-anchor="middle">${esc(s)}</text>`;
-  const text = small
-    ? (icon ? mark(page.kind, x + 48, y + 12) + (page.alike ? tag(cut(page.title, 24), h + 12) : '') : rows.map((row, i) => tag(row, h / 2 + 4 - (rows.length - 1) * 6.5 + i * 13)).join(''))
-    : rows.map((row, i) => `<text x="${left}" y="${y + (tags ? 20 : h / 2 + 5 - (rows.length - 1) * 8 + i * 16)}">${esc(lines ? row : cut(row, 23))}</text>`).join('') + (tags ? `<text class="tag" x="${left}" y="${y + 36}">${esc(cut(tags, 29))}</text>` : '');
+  const text = named(page.title, page.names, (title) => { const rows = twoLines(title, small ? 12 : lines ?? 99); return small
+    ? (icon ? mark(page.kind, x + 48, y + 12) + (page.alike ? tag(cut(title, 24), h + 12) : '') : rows.map((row, i) => tag(row, h / 2 + 4 - (rows.length - 1) * 6.5 + i * 13)).join(''))
+    : rows.map((row, i) => `<text x="${left}" y="${y + (tags ? 20 : h / 2 + 5 - (rows.length - 1) * 8 + i * 16)}">${esc(lines ? row : cut(row, 23))}</text>`).join('') + (tags ? `<text class="tag" x="${left}" y="${y + 36}">${esc(cut(tags, 29))}</text>` : ''); });
   return `<a href="${esc(m.site.page(m.map.name, page.id))}" class="node${page.problem ? ' problem' : ''}${page.lost ? ' lost' : ''}" data-page="${esc(page.id)}" data-for="${esc(page.for.join(' '))}"${small ? ` data-tip="${esc(page.tip)}" aria-label="${esc(page.tip)}">` : `><title>${esc(page.title)}: ${esc(page.p.summary)}</title>`}`
     + `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>${icon}${text}<text class="step" x="${x + w - 6}" y="${y - 5}" text-anchor="end"></text></a>`;
 }
@@ -287,7 +289,7 @@ function groupsView(m, groups, small) {
     const icon = drawIcon(g.word, { beside: g.name, x: x + 9, y: y + (small ? 11 : 6), size: 26 });
     const inside = small
       ? (icon ? `<text class="count" x="${x + 46}" y="${n.y + 5}">${g.pages.length}</text>` : `<text class="tag" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(cut(g.name, 13))}</text>`)
-      : `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(g.name, 20))}</text>` + g.pages.map((p, r) => `<g class="node row" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}</title><text x="${x + 24}" y="${y + 50 + r * ROW}">${esc(cut(p.title, 27))}</text><g>${mark(p.kind, x + 8, y + 40 + r * ROW)}</g><text class="step" x="${x + n.w - 6}" y="${y + 50 + r * ROW}" text-anchor="end"></text></g>`).join('');
+      : `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(g.name, 20))}</text>` + g.pages.map((p, r) => `<g class="node row" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}</title>${named(p.title, p.names, (t) => `<text x="${x + 24}" y="${y + 50 + r * ROW}">${esc(cut(t, 27))}</text>`)}<g>${mark(p.kind, x + 8, y + 40 + r * ROW)}</g><text class="step" x="${x + n.w - 6}" y="${y + 50 + r * ROW}" text-anchor="end"></text></g>`).join('');
     return `<g class="box" role="button" tabindex="0" data-pages="${esc(g.pages.map((p) => p.id).join(' '))}" data-name="${esc(g.name)}" data-for="${esc(uniq(g.pages.flatMap((p) => p.for)).join(' '))}" aria-label="${esc(g.name)}, ${g.pages.length} ${g.pages.length === 1 ? 'page' : 'pages'}"${small ? ` data-tip="${esc(g.name)}"` : ''}><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/>${icon}${inside}</g>`;
   }).join('\n');
   return svg(small ? 'small' : 'full', 'groups', frame(nodes, seen), `${lines.map(([line]) => line).join('\n')}\n${lines.map(([, number]) => number).join('\n')}\n${boxes}`);
@@ -327,13 +329,13 @@ function wordsView(m, brief, agreed, small) {
     const icon = drawIcon(n.word, { beside: n.word.word, x: x + (small ? 26 : 9), y: y + 6, size: small ? 24 : 26 });
     const about = `${n.word.word}: ${n.word.meaning}`;
     const by = (s) => s.by.map((u) => (u === 'outside' ? 'someone outside' : u === 'time' ? 'time' : brief.users.find((v) => v.id === u)?.name ?? u)).join(', ');
-    const states = n.states.map((s, i) => `<g class="state"><title>${esc(s.text)}${s.by.length ? ` (by ${esc(by(s))})` : ''}</title><circle cx="${x + 14}" cy="${y + 46 + i * ROW}" r="3"/><text x="${x + 24}" y="${y + 50 + i * ROW}">${esc(cut(s.text, 37))}</text></g>`).join('');
+    const states = n.states.map((s, i) => `<g class="state" data-state="${esc(`${n.id} > ${s.id ?? s.text}`)}"><title>${esc(s.text)}${s.by.length ? ` (by ${esc(by(s))})` : ''}</title><circle cx="${x + 14}" cy="${y + 46 + i * ROW}" r="3"/>${named(s.text, s.names, (t) => `<text x="${x + 24}" y="${y + 50 + i * ROW}">${esc(cut(t, 37))}</text>`)}</g>`).join('');
     const top = y + 50 + n.states.length * ROW + (n.states.length ? 8 : 0);
-    const pages = n.pages.map((p, i) => `<a class="node row" href="${esc(m.site.page(m.map.name, p.id))}" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}: ${esc(p.p.summary)}</title>${mark(p.p.item === n.word.id ? 'one' : 'list', x + 8, top - 10 + i * ROW)}<text x="${x + 24}" y="${top + i * ROW}">${esc(cut(p.title, 34))}</text><text class="step" x="${x + n.w - 6}" y="${top + i * ROW}" text-anchor="end"></text></a>`).join('');
+    const pages = n.pages.map((p, i) => `<a class="node row" href="${esc(m.site.page(m.map.name, p.id))}" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}: ${esc(p.p.summary)}</title>${mark(p.p.item === n.word.id ? 'one' : 'list', x + 8, top - 10 + i * ROW)}${named(p.title, p.names, (t) => `<text x="${x + 24}" y="${top + i * ROW}">${esc(cut(t, 34))}</text>`)}<text class="step" x="${x + n.w - 6}" y="${top + i * ROW}" text-anchor="end"></text></a>`).join('');
     const rule = n.states.length && n.pages.length ? `<path class="rule" d="M${x} ${top - 16}h${n.w}"/>` : '';
     return small
       ? `<g class="box" tabindex="0" role="img" data-word="${esc(n.id)}" data-tip="${esc(about)}" aria-label="${esc(about)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/>${icon || `<text class="tag" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(cut(n.word.word, 10))}</text>`}</g>`
-      : `<g class="box" data-word="${esc(n.id)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/><g><title>${esc(about)}</title>${icon}<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(n.word.word, 26))}</text></g>${states}${rule}${pages}</g>`;
+      : `<g class="box" data-word="${esc(n.id)}"><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}"/><g><title>${esc(about)}</title>${icon}${named(n.word.word, brief.words.find((w) => w.word === n.word.word)?.names, (t) => `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(t, 26))}</text>`)}</g>${states}${rule}${pages}</g>`;
   }).join('\n');
   return svg(small ? 'small' : 'full', 'words', { width: size.width + PAD * 2, height: size.height + PAD * 2 }, `<g transform="translate(${PAD} ${PAD})">${lines}\n${boxes}</g>`);
 }
@@ -369,8 +371,8 @@ const VIEWS = [
   ['words', 'Words', 'What are the things, and what belongs to what?', 'An arrow goes from a thing to what it belongs to. In a block: what can happen to it, and the pages that show it.', null],
 ];
 
-/** The row of views, and all of them drawn. The browser shows one at a time; Focus is made there. */
-export function views({ map, a, brief, agreed, sees, person, controls, site }) {
+/** The row of views, and all of them drawn, or `only` some. The browser shows one at a time; Focus is made there. */
+export function views({ map, a, brief, agreed, sees, person, controls, site, only = null }) {
   const m = model({ map, a, brief, agreed, sees, site });
   const icons = [...m.pages.values()].some((p) => p.word?.icon);
   const groups = groupsOf(m, agreed);
@@ -383,7 +385,7 @@ export function views({ map, a, brief, agreed, sees, person, controls, site }) {
     goals: () => goalsView(m, a, brief, sees, person),
     words: () => both((small) => wordsView(m, brief, agreed, small)),
   };
-  const shown = VIEWS.filter(([id]) => id !== 'words' || brief?.words.length);
+  const shown = VIEWS.filter(([id]) => (!only || only.includes(id)) && (id !== 'words' || brief?.words.length));
   const legend = icons ? `<div class="legend" aria-label="What the icons mean">${agreed.filter((w) => w.icon && [...m.pages.values()].some((p) => p.word === w)).map((w) => `<span>${drawIcon(w, { beside: w.word, size: 20 })}${esc(w.word)}</span>`).join('')}${uniq([...m.pages.values()].map((p) => p.kind)).filter(Boolean).sort((x, y) => Object.keys(KINDS).indexOf(x) - Object.keys(KINDS).indexOf(y)).map((k) => `<span>${mark(k)} ${KINDS[k]}</span>`).join('')}</div>` : '';
   const html = `<div id="views"><div class="tabs" role="tablist" aria-label="Views on this map">${shown.map(([id, name, asks], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="view-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><strong>${name}</strong> <span>${asks}</span></button>`).join('')}</div>
 <p class="controls">${controls}${icons ? ' <label><input type="checkbox" id="icons-only"> Icons only</label>' : ''} <span class="zoom" role="group" aria-label="Size of the drawing"><button type="button" data-zoom="-1" aria-label="Smaller">−</button> <output>100%</output> <button type="button" data-zoom="1" aria-label="Larger">+</button> <button type="button" data-zoom="fit" aria-pressed="true">Fit</button></span></p>${legend}
@@ -391,7 +393,7 @@ ${shown.map(([id, name, asks, how, more], i) => `<div role="tabpanel" id="view-$
 <div id="behind" role="region" aria-label="What you selected" aria-live="polite" hidden></div></div>`;
   const state = {
     pages: Object.fromEntries([...m.pages.values()].map((p) => [p.id, { title: p.title, about: p.p.summary, for: p.for, chip: chip(m, p), nav: p.inNav }])),
-    links: m.links.map(({ from, to, label, kind, global, for: f }) => ({ from, to, label, kind, global, for: f })),
+    links: m.links.map(({ from, to, label, kind, global, in: where, for: f }) => ({ from, to, label, kind, global, in: where, for: f })),
   };
   return { html, state };
 }
