@@ -4,11 +4,12 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { access } from './analyse.mjs';
 import { follow, judge, wayTo } from './goals.mjs';
+import { testsIn } from './place.mjs';
 import { readEvents, walksOf } from './report.mjs';
 
 const MAX_STEPS = 20;
 export const CLEAR = ['yes', 'partly', 'no'];
-export const folder = (dir) => join(dir, 'rehearsals');
+export const folder = testsIn;
 const fileOf = (dir, id) => join(folder(dir), `${id}.jsonl`);
 
 /** Changes when the map does, so rehearsals of an older version do not count. */

@@ -190,3 +190,81 @@ thead th { font-weight: 600; }
 #unmaze-pending { padding: 10px 12px; border: 1px solid CanvasText; }
 a[data-when]::after { content: " (only when " attr(data-when) ")"; }
 .goals p { margin: 2px 0; }
+
+/* Two versions compared. Colours only for the one change that is chosen, each with its own mark. */
+.compare { --new: #1a7f37; --gone: #c62f1b; --changed: #7a3fd0; padding-bottom: 0; }
+@media (prefers-color-scheme: dark) { .compare { --new: #4cc26a; --gone: #ff8a73; --changed: #bd97ff; } }
+#views .away { display: none; }
+.range select { max-width: 44ch; }
+.compare main { display: grid; grid-template-columns: 370px minmax(0, 1fr); gap: 24px; height: calc(100vh - 64px); max-width: none; }
+.compare .changes { overflow: auto; padding-right: 8px; }
+.compare #views { display: flex; flex-direction: column; min-height: 0; }
+.compare #views > [role=tabpanel] { flex: 1; min-height: 0; }
+.compare [role=tabpanel] > p, .compare .slide, .compare .legend { display: none; }
+.compare .map { height: 100%; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--faint); }
+.compare .map.wide { scrollbar-width: auto; }
+.compare .tabs { margin-top: 0; }
+.compare .tabs button { max-width: none; }
+.compare .tabs span { display: none; }
+.lit-here { margin-left: 8px; font-size: 13px; font-style: normal; font-weight: 400; }
+.tabs .empty { opacity: .55; }
+.compare .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.switch button { padding: 5px 18px; border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+.switch button + button { border-left: 0; }
+.switch [aria-pressed=true] { background: CanvasText; color: Canvas; font-weight: 600; }
+.kinds { visibility: hidden; font-size: 14px; }
+.kinds > span { margin-right: 12px; }
+.picked .kinds { visibility: visible; }
+.kind { display: inline-grid; place-content: center; flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid; border-radius: 50%; font-size: 14px; line-height: 1; }
+.kind.new { color: var(--new); }
+.kind.gone { color: var(--gone); border-style: dotted; }
+.kind.changed { color: var(--changed); }
+
+.changes .steps { position: sticky; top: 0; z-index: 1; margin: 0; padding: 0 0 8px; background: Canvas; font-size: 14px; }
+.changes h2 { font-size: 14px; margin: 20px 0 6px; }
+.changes ol, .changes .parts ul { list-style: none; margin: 0; padding: 0; }
+.changes ol > li { margin: 0; border-top: 1px solid var(--faint); }
+.pick { scroll-margin-top: 40px; display: block; width: 100%; padding: 8px 10px; border: 0; background: none; color: inherit; text-align: left; line-height: 1.35; }
+.pick strong { font-weight: 500; }
+.pick span, .pick i { display: block; font-size: 13px; opacity: .75; }
+.current { box-shadow: inset 3px 0 0 CanvasText; background: color-mix(in srgb, CanvasText 5%, Canvas); }
+.current .pick strong { font-weight: 650; }
+.parts { padding: 0 10px 12px; font-size: 13.5px; line-height: 1.4; }
+.parts ul > li { display: flex; gap: 8px; margin: 6px 0; }
+.parts li p, .parts dl { margin: 2px 0 0; opacity: .85; }
+.parts dl { display: grid; grid-template-columns: 4ch 1fr; gap: 0 8px; }
+.parts dd { margin: 0; }
+.parts dd li { display: list-item; margin: 0 0 2px; }
+.parts strong { font-weight: 600; }
+.parts button.plain { color: inherit; }
+.parts button.plain:hover, .parts button.plain[aria-pressed=true] { text-decoration: underline; }
+.judge { display: flex; gap: 6px; margin: 0 0 8px; }
+.judge input { flex: 1; min-width: 0; }
+.judge [aria-pressed=true] { background: CanvasText; color: Canvas; }
+
+.picked svg .node:not(.lit, .near, .row) > :not(rect), .picked .box:not(.lit, .near) > :not(rect, .row, .state), .picked .row:not(.lit, .near), .picked .state:not(.lit) { opacity: .25; }
+.picked .node:not(.lit) > rect, .picked .box:not(.lit) > rect { stroke: var(--faint); }
+.picked .near > rect { stroke: var(--line); }
+.picked .edge:not(.lit) { opacity: .15; }
+.compare .lit.new { --kind: var(--new); }
+.compare .lit.gone { --kind: var(--gone); }
+.compare .lit.changed { --kind: var(--changed); }
+.compare .lit > rect { stroke: var(--kind); stroke-width: 2.5; }
+.compare .lit.gone > rect { stroke-dasharray: 2 4; }
+.compare .lit.edge.none { display: inline; }
+#views.picked .lit.edge path:not(.reach) { stroke: var(--kind); }
+.compare .lit.edge:not(.flow) path:not(.reach) { stroke-width: 2; }
+.compare .lit.edge.gone path:not(.reach) { stroke-dasharray: 2 5; }
+.compare .lit.row text, .compare .lit.state text { fill: var(--kind); font-weight: 600; }
+.compare .lit.gone.row text, .compare .lit.gone.state text { text-decoration: line-through; }
+.compare .row.lit .mark, .compare .state.lit > circle { visibility: hidden; }
+#views .badge { opacity: 1; }
+#views .badge circle { visibility: visible; fill: var(--kind); stroke: Canvas; }
+#views .badge text { display: inline; fill: Canvas; stroke: none; font-size: 14px; font-weight: 700; text-decoration: none; }
+.compare .node { cursor: pointer; }
+.compare .box a.row:not(.lit) text { fill: CanvasText; }
+@media (max-width: 900px) {
+  .compare main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .compare .changes { max-height: 45vh; }
+  .compare .map { height: 70vh; }
+}
