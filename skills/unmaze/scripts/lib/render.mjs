@@ -58,7 +58,11 @@ function diagram(map, a, sees) {
       const e = edges.get(key);
       if (!l.global) e.global = false;
       for (const u of sees([p.users, l.users, map.pages.find((q) => q.id === l.to).users])) e.users.add(u);
-      e.labels.push(l.when ? `${l.label} (${l.when})` : l.label);
+      // A link to one item may name an example. The diagram shows kinds, so it takes the title of the page.
+      const target = map.pages.find((q) => q.id === l.to);
+      const label = target.item && l.kind === 'go' && !l.global ? target.title : l.label;
+      const line = l.when ? `${label} (${l.when})` : label;
+      if (!e.labels.includes(line)) e.labels.push(line);
     }
   }
   const lines = [...edges.values()].map((e) => {
