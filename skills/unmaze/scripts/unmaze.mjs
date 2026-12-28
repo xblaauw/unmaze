@@ -18,9 +18,8 @@ import { findIcons } from './lib/icons.mjs';
 import { gaps, gapsText } from './lib/gaps.mjs';
 import { nextStep } from './lib/next.mjs';
 import { startServer, walkRunning } from './lib/server.mjs';
-import { DISCLAIMER, KINDS, MEDIA, aboutOf, pack, shareName, versionToShare } from './lib/share.mjs';
-import { makeMedia } from './lib/media.mjs';
-import { LANGUAGES } from './lib/speak.mjs';
+import { DISCLAIMER, KINDS, aboutOf, byLine, pack, shareName, versionToShare } from './lib/share.mjs';
+import { imagesIn, makeImages } from './lib/images.mjs';
 import { open as openZip } from './lib/receive.mjs';
 
 const HELP = `unmaze: agree on the flow of an app before building it
@@ -63,9 +62,9 @@ const HELP = `unmaze: agree on the flow of an app before building it
                            --kind everything: all versions, walks, tests and conversations with the agent
                              --talks <file or folder> adds conversations, and can be repeated.
                              Those of Claude Code about this app are found without it
-                           --kind media: no zip but a folder to send in a chat, to somebody on a phone without
-                             Unmaze: pictures, a PDF, one html file to click through and a message.
-                             It opens your browser for a moment, to draw the pictures
+                           The graphs go along as pictures. When a version has none yet they are made first
+  unmaze images            Make pictures of the graphs, in images/ of the last kept version. --version <number>
+                           takes another one. It opens your browser for a moment, which draws them
   unmaze open <file.zip>   Open such a zip in the unmaze folder. A new app gets its own folder, a new version
                            is placed beside the others. Nothing that was made here is changed
 
@@ -74,8 +73,10 @@ const HELP = `unmaze: agree on the flow of an app before building it
   --json          Machine-readable output, for check, compare, changes and graph
   --port <n>      First port to try, for walk (default: 4747). For upgrade and open: where to look
                   for a running walk
-  --no-open       Do not open the browser, for walk and share --kind media. Any browser can then open the
-                  address that is printed`;
+  --no-open       Do not open the browser, for walk, images and share. Any browser can then open the
+                  address that is printed
+
+UNMAZE_BROWSER in the environment is the program that opens an address, or "none" when there is no browser`;
 
 function fail(message) {
   console.error(`unmaze: ${message}`);
@@ -145,23 +146,23 @@ function chooseTwo() {
   return { unmaze, before: choose(unmaze, target)[0], after: choose(unmaze, second)[0] };
 }
 
-function browse(url) {
-  const [cmd, ...rest] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] ?? ['xdg-open'];
-  spawn(cmd, [...rest, url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+/** Opens an address. `failed` hears it when nothing here can. */
+function browse(url, failed = () => {}) {
+  const own = process.env.UNMAZE_BROWSER;
+  if (own === 'none') return failed('there is no browser here');
+  const [cmd, ...rest] = own ? [own] : { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] ?? ['xdg-open'];
+  const why = 'no browser could be opened here';
+  spawn(cmd, [...rest, url], { stdio: 'ignore', detached: true }).on('error', () => failed(why)).on('exit', (code) => { if (code && !own) failed(why); }).unref();
 }
-/** For somebody who only has a chat app: loose files in a folder. `v` is the version, when there are versions. */
-async function shareMedia(v, by) {
-  const to = target ? resolve(target.replace(/\.zip$/i, '')) : join(dirname(outerOf(dir)), shareName(dir, { kind: MEDIA, author: by, version: v }));
-  const m = await makeMedia(v?.dir ?? dir, to, { version: v?.n ?? null, author: by, kept: v?.kept, open: (url) => {
-    console.log(noOpen ? `Open this address in any browser, within a minute: ${url}` : `Your browser opens for a moment, to draw the pictures: ${url}`);
-    if (!noOpen) browse(url);
-  } }).catch((err) => fail(err.message));
-  const kb = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`), { story: s } = m;
-  const out = [`Wrote ${m.folder}, kind: media${v ? `, of version ${versionName(v)}` : ''}:`, ...m.files.map(([f, n]) => `  ${f} (${kb(n)}${f.endsWith('.pdf') ? `, ${count(m.sheets, 'page')}` : ''})`),
-    `Inside: purpose, people, words, ${count(new Set(s.goals.map((g) => g.id)).size, 'goal')} and ${count(s.pages, 'page')} of the map ${s.map.name}${m.others.length ? `, not the maps ${m.others.join(', ')}` : ''}${by ? `, and the name ${by}` : ''}. Not inside: idea, log, walks, tests, conversations.`];
-  if (m.problem) out.push(`NO PICTURES AND NO PDF: ${m.problem}. The html file and the message are complete without them. To try again: the same command with --no-open, and open the address it prints in a browser on this computer. It makes a new folder.`);
-  if (!m.spoken) out.push(`The fixed words are in English: they exist in ${LANGUAGES.join(', ')}, and the brief is in "${s.lang}". Write message.txt in that language before the user sends it.`);
-  console.log(`${out.join('\n')}\n\nThe message to send with it, also in message.txt:\n\n${m.message}`);
+const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
+/** The pictures of a version that it does not have yet. A version keeps the name of its maker. */
+function drawImages(v) {
+  const by = v.author ?? (v.received ? '' : author || authorOf(dir) || '');
+  return makeImages(v.dir, { by: byLine(readUnmaze(v.dir).brief, { number: v.n, title: v.title }, by, v.kept ?? new Date().toISOString()), onReady: (url, failed) => {
+    if (noOpen) return console.log(`Open this address in any browser, within a minute: ${url}`);
+    console.log(`Your browser opens for a moment, to draw the graphs: ${url}`);
+    browse(url, failed);
+  } });
 }
 
 const commands = {
@@ -343,30 +344,42 @@ From now on, keep a version after every decision: unmaze keep "<the decision>"`)
     console.log((every ? files : files.slice(-1)).map((f) => describe(f, trace)).join('\n\n---\n\n'));
   },
 
+  async images() {
+    needVersions();
+    const v = orFail(() => (version != null ? versionToShare(dir, version) : baseOf(dir)));
+    if (!v) fail('no version has been kept yet, and pictures are made of a version. Keep it first, named after the decision: unmaze keep "<the decision>"');
+    const made = await drawImages(v).catch((err) => fail(`no pictures were made: ${err.message}. To try again: the same command with --no-open, and open the address it prints in a browser on this computer`));
+    const at = join(dirname(v.dir), 'images');
+    console.log(made.length ? `Made of version ${versionName(v)}:\n${made.map((m) => `  ${m.file} (${m.width} x ${m.height}, ${size(m.bytes)})`).join('\n')}` : `Version ${versionName(v)} has its pictures already, in ${at}. A version never changes, so they are still right.`);
+    if (version == null && notKept(dir, v)) console.log('now/ holds work that is not kept as a version yet, and that is not in these pictures.');
+  },
+
   async share() {
     load();
     const wrong = without.find((x) => !['idea', 'log'].includes(x));
     if (wrong != null) fail(`--without can leave out idea and log, not "${wrong}"`);
     const what = kind ?? 'work';
-    if (![...KINDS, MEDIA].includes(what)) fail(`--kind is ${[...KINDS, MEDIA].join(', ')}, not "${what}"`);
-    if (replace && what === MEDIA) fail('--replace does not go with --kind media, which always makes a new folder');
+    if (!KINDS.includes(what)) fail(`--kind is ${KINDS.join(', ')}, not "${what}"`);
     if (without.length && what !== 'work') fail('--without only goes with --kind work');
     if (talks.length && what !== 'everything') fail('--talks only goes with --kind everything');
     if (version != null && (what === 'everything' || !appOf(dir))) fail(appOf(dir) ? '--version does not go with --kind everything, which holds them all' : 'this folder has the layout of before, which has no versions. Run first: unmaze upgrade');
     // In the layout with versions a zip is made of a kept one. A version keeps the name of its maker, also when somebody else passes it on.
     const v = appOf(dir) ? orFail(() => versionToShare(dir, version, what === 'everything')) : null;
     const me = author || authorOf(dir) || '', by = !v || what === 'everything' ? me : v.author ?? (v.received ? '' : me);
-    if (what === MEDIA) return shareMedia(v, by);
     const file = target ? resolve(target.endsWith('.zip') ? target : `${target}.zip`) : join(dirname(outerOf(dir)), shareName(dir, { kind: what, author: by, version: v }));
     const old = existsSync(file);
     if (old && !replace) fail(`${file} exists already. Give another name, or add --replace to write over it`);
+    let problem = v ? null : 'pictures are kept with a version, and this folder has the layout of before. Run first: unmaze upgrade';
+    if (v && imagesIn(dirname(v.dir), readUnmaze(v.dir)).missing.length) await drawImages(v).catch((err) => { problem = err.message; });
     const about = v && { ...aboutOf(v, appOf(dir)), ...(what === 'everything' ? { whole: appOf(dir) } : {}) };
     const s = orFail(() => pack(v?.dir ?? dir, basename(file), { kind: what, without, talks, author: by, about }));
     orFail(() => writeFileSync(file, s.zip));
-    const kb = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
+    const kb = size;
     const { all, sizes } = s, more = (list) => `${list.slice(0, 10).join(', ')}${list.length > 10 ? `, and ${list.length - 10} more` : ''}`;
     const lines = [`${old ? 'Wrote over' : 'Wrote'} ${file} (${kb(s.zip.length)}), kind: ${what}${v && !all ? `, of version ${versionName(v)}` : ''}. Inside, before packing:`,
       `  To look at: ${count(s.pages, 'page')} in ${count(s.maps.length, 'map')}${s.maps.length ? ` (${s.maps.join(', ')})` : ''}, with the brief: purpose, people, words, goals, open questions (${kb(sizes.look)})`];
+    if (s.pictures.count) lines.push(`  ${count(s.pictures.count, 'picture')} of the graphs, in images/ (${kb(s.pictures.bytes)})`);
+    if (problem) lines.push(`${s.pictures.count ? 'NOT ALL PICTURES' : 'NO PICTURES'} of the graphs are in it: ${problem}.${v ? ` The rest is complete. To add them: unmaze images --version ${String(v.n).padStart(3, '0')} --no-open, open the address it prints in a browser on this computer, and share again with --replace.` : ''}`);
     if (what !== 'result') lines.push(`  To go on with: ${all?.versions ? `${count(all.versions.length, 'version')}, and now/ with ` : ''}brief.html, the maps${s.own.map((f) => `, ${f}`).join('')}${all?.other.length ? `, ${more(all.other)}` : ''} (${kb(sizes.sources)})`);
     if (all) {
       lines.push(`  Walks: ${all.walks}, with clicks, notes and the maps as they were (${kb(sizes.walks)})`, `  Link tests and rehearsals: ${all.rehearsals} (${kb(sizes.rehearsals)})`,

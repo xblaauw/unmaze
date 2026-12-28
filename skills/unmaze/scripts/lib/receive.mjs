@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { IMAGE, sizeOf } from './images.mjs';
 import { all, parseHtml, text } from './parse.mjs';
 import { KEPT, appName, appsIn, findWork, oneLine, sameLines } from './place.mjs';
 import { FORMAT, LOOK, SOURCE, START, extra, writeFolder } from './share.mjs';
@@ -33,11 +34,11 @@ function readShared(file) {
   const bytes = readFileSync(file), foreign = 'this zip was not made with: unmaze share. There is no shared map in it';
   const broken = 'unmaze.json in this zip cannot be read';
   // Names are never packed, so this is known before a word is said about any file in somebody's own zip.
-  if (bytes.includes('PK\x05\x06', 0, 'latin1') && !bytes.includes('unmaze.json') && !bytes.includes('files/unmaze.js')) throw new Error(foreign);
+  if (bytes.includes('PK\x05\x06', 0, 'latin1') && !bytes.includes('unmaze.json') && !bytes.includes(START)) throw new Error(foreign);
   const files = readZip(bytes), names = [...files.keys()];
   // Zipped again, everything may lie one folder deeper.
   const manifest = names.find((f) => /^([^/]+\/)?unmaze\.json$/.test(f)), made = object(files.get(manifest) ?? '');
-  const look = names.some((f) => /^([^/]+\/)?open-me\.html$/.test(f)) && names.some((f) => /^([^/]+\/)?files\/unmaze\.js$/.test(f));
+  const look = names.some((f) => /^([^/]+\/)?files\/unmaze\.js$/.test(f) || (/^([^/]+\/)?open-me\.html$/.test(f) && files.get(f).includes('window.UNMAZE=')));
   if (look && (!manifest || (made?.skill === 'unmaze' && made.kind === 'result'))) {
     throw new Error(`this zip is only to look at: unzip it and open ${START} in a browser. To go on with the work, ask who sent it for another kind: unmaze share --kind work, or --kind everything`);
   }
@@ -48,6 +49,7 @@ function readShared(file) {
   const pairs = [...files].filter(([f]) => f.startsWith(top)).map(([f, content]) => [f.slice(top.length), content]);
   const known = made.app != null, common = { everything, known, author: oneLine(made.author), made: /^\d{4}-\d\d-\d\d$/.test(made.made) ? made.made : null, folder: null };
   const strange = (f) => { throw new Error(`"${f}" does not belong in an unmaze folder`); };
+  const picture = (f, content) => { if (!sizeOf(content)) throw new Error(`"${f}" is not a picture`); return [f, content]; };
   const inBrief = (list) => { if (!list.some(([f]) => f === 'brief.html')) throw new Error('there is no brief in this zip'); return list; };
   const checkTests = (list) => { for (const [f, content] of list) if (/^rehearsals\/.*\.json$/.test(f) && !object(content)) throw new Error(`"${f}" cannot be read`); return list; };
 
@@ -58,10 +60,11 @@ function readShared(file) {
       const [first, part, ...more] = path.split('/'), inside = more.join('/');
       if (first !== folder || !part || (part !== 'now' && /^now$/i.test(part)) || (/^\d{3,}-/.test(part) && !KEPT.test(part))) strange(path); // on Windows Now/ is now/
       if (KEPT.test(part)) {
-        const v = versions.get(part) ?? { sources: [], about: null };
+        const v = versions.get(part) ?? { sources: [], images: [], about: null };
         versions.set(part, v);
         if (inside === 'unmaze.json') v.about = aboutIn(object(content));
         else if (inside.startsWith('unmaze/') && SOURCE.test(inside.slice(7))) v.sources.push([inside.slice(7), content]);
+        else if (IMAGE.test(inside)) v.images.push(picture(inside, content));
         else if (!LOOK.test(inside)) strange(path); // the pages to look at are made here again
       } else if (part === 'now') { if (inside !== 'goes-on-from.json') (SOURCE.test(inside) || extra(inside) ? now : strange(path)).push([inside, content]); }
       else { const f = path.slice(folder.length + 1); (extra(f) ? rest : strange(path)).push([f, content]); }
@@ -79,7 +82,8 @@ function readShared(file) {
   if (known) {
     const about = aboutIn(made);
     if (!about) throw new Error(broken);
-    const head = { about, sources: pairs };
+    const beside = manifest.slice(0, -'unmaze.json'.length), images = [...files].filter(([f]) => f.startsWith(beside) && IMAGE.test(f.slice(beside.length))).map(([f, content]) => picture(f.slice(beside.length), content));
+    const head = { about, sources: pairs, images };
     return { ...common, folder: oneLine(made.folder) || null, app: about.app, versions: [head], head, now: pairs, rest: [] };
   }
   // A zip of before has no ids, so it is an app of its own.
@@ -171,7 +175,7 @@ export async function open(file, root, running = async () => null) {
   if (findWork(root).old) throw new Error(`${root} holds work in the layout of an older Unmaze, and that could be this app. Nothing was changed. Run first: unmaze upgrade. Then open the zip again`);
   const name = appsIn(root).find((a) => zip.known && appId(join(root, a, 'now')) === zip.app);
   const received = new Date().toISOString();
-  const place = (app, list, line) => { for (const { sources, about } of list) placeVersion(app, sources, { ...about, received }, !line.includes(about.id)); };
+  const place = (app, list, line) => { for (const { sources, about, images } of list) placeVersion(app, sources, { ...about, received }, !line.includes(about.id), images); };
   const ids = zip.versions.map((v) => v.about.id);
   const said = { how: 'new', everything: zip.everything, known: zip.known, author: zip.author, made: zip.made, wanted: null, own: [], missing: 0, number: head.about.number, step: head.about.step };
 
