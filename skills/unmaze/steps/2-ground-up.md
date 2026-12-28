@@ -70,7 +70,15 @@ It is a thing if you can point at one and say "this one", and there will be more
 
 Try it on a real case: "Last Saturday Kim took the drill. Which of these is that?" If the case does not fit, a thing is missing or two are mixed up.
 
-Settled when each has one name, one line on what it is, and what it belongs to.
+Settled when each has one name, one line on what it is, and what it belongs to. Show that as a short table, and get the yes on it:
+
+> | Thing | What it is | Belongs to |
+> |---|---|---|
+> | Tool | something to borrow | |
+> | Loan | one person borrowing one tool | a tool and a member |
+> | Member | someone who may borrow | |
+
+From here on these are the only words, for both of you. Another word for the same thing is a question to settle at once.
 
 ### 4. Life
 
@@ -108,7 +116,7 @@ Put the people next to the things and ask what each comes to do. Phrase it as th
 
 If someone has no job with any thing, they may not belong in the app. If nobody does anything with a thing, it may be a detail of another.
 
-These become the goals: see [5-improve.md](5-improve.md) for how to make them checkable. A story the user tells is an example to test with until they say it is the goal: it does not become the text of a goal or the name of a map.
+These become the goals: see [5-improve.md](5-improve.md) for how to make them checkable. A story the user tells is an example to test with until they say it is the goal. Keep it in the log: it does not become the text of a goal, the name of a map, or anything on a page.
 
 ## How to ask
 

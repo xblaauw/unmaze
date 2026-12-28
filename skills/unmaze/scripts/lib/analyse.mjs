@@ -1,6 +1,8 @@
 // Compares what a map makes possible with what its journeys intend.
 
 import { goalFindings } from './goals.mjs';
+import { findIcons, hasIcon } from './icons.mjs';
+import { agreedWords, pattern, says, withoutLonger, wordOfId, wordsIn } from './words.mjs';
 
 const uniq = (a) => [...new Set(a)];
 
@@ -129,6 +131,15 @@ export function analyseBrief(brief, hasMaps = false) {
       for (const u of s.by) if (!['outside', 'time'].includes(u) && !brief.users.some((x) => x.id === u)) add('error', 'unknown-user', `"${s.text}" in the life of ${thing} is done by "${u}", who is not in the brief`);
     }
   }
+  const agreed = agreedWords(brief);
+  for (const w of brief.words ?? []) for (const to of w.of) if (!wordOfId(to, brief, agreed)) add('warn', 'unknown-relation', `${w.word} belongs to "${to}", which is not the id of a word or a user type in the brief`);
+  const drawn = agreed.filter((w) => w.icon);
+  for (const w of drawn.filter((x) => !hasIcon(x.icon))) add('error', 'unknown-icon', `The icon "${w.icon}" of ${w.word} is not in the set. Close to it: ${findIcons(w.icon, 5).join(', ') || 'nothing, search with: unmaze icons'}`);
+  for (const icon of uniq(drawn.map((w) => w.icon))) {
+    const same = drawn.filter((w) => w.icon === icon);
+    if (same.length > 1) add('warn', 'same-icon', `${same.map((w) => w.word).join(' and ')} have the same icon, "${icon}"`);
+  }
+  if (drawn.length < agreed.length) add('info', 'no-icon', `No icon yet for: ${agreed.filter((w) => !w.icon).map((w) => w.word).join(', ')} (data-icon)`);
   if (!brief.system) add('info', 'no-system', 'No design system is chosen yet: it decides how people expect to get around');
   const reqs = new Set(brief.requirements.map((r) => r.id));
   const users = new Set(brief.users.map((u) => u.id));
@@ -151,6 +162,9 @@ export function analyseBrief(brief, hasMaps = false) {
   }
   return out;
 }
+
+/** What the overview needs: the findings on the brief under '', and those on each map under its name. */
+export const analyseAll = ({ brief, maps }) => new Map([['', { findings: analyseBrief(brief) }], ...maps.map((m) => [m.name, analyseMap(m, brief)])]);
 
 export function analyseMap(map, brief) {
   const findings = [];
@@ -237,6 +251,24 @@ export function analyseMap(map, brief) {
       }
     }
   }
+  // The agreed words: on the page of a thing, on what leads there, and on what can be done with it
+  const agreed = agreedWords(brief);
+  for (const p of map.pages.filter((x) => things.has(x.item))) {
+    const thing = agreed.find((w) => w.id === p.item);
+    if (p.id !== 'index.html' && !says(p.title, thing)) add('warn', 'title-word', `${p.title} is the page of a ${thing.word}, but its title does not say so`, [p.id]);
+    const silent = map.pages.flatMap((q) => q.links
+      .filter((l) => l.to === p.id && q.id !== p.id && l.kind === 'go' && !l.global && l.label && !says(l.label, thing) && !l.label.toLowerCase().includes(p.title.toLowerCase()))
+      .map((l) => ({ q, l })));
+    if (silent.length) add('warn', 'link-word', `Links to ${p.title} do not say "${thing.word}": ${uniq(silent.map(({ q, l }) => `"${l.label}" on ${q.title}`)).join(', ')}`, uniq(silent.map(({ q }) => q.id)));
+  }
+  for (const p of agreed.length ? map.pages : []) {
+    const vague = uniq(p.links.filter((l) => l.kind === 'action' && l.label && !agreed.some((w) => says(l.label, w))).map((l) => `"${l.label}"`));
+    if (vague.length) add('warn', 'button-word', `${vague.join(', ')} on ${p.title}: say on the button what it is done to, in an agreed word`, [p.id]);
+    if (p.plain && !wordsIn(p.plain, agreed).length) add('warn', 'text-word', `The text of ${p.title} has none of the agreed words, apart from its title and links`, [p.id]);
+    // Names cannot be told from other words, but a thing with a number behind it is one of them, not the kind.
+    const example = uniq([p.title, p.plain, ...p.links.map((l) => l.label)].flatMap((s) => agreed.map((w) => s.match(new RegExp(`${w.pattern}\\s+#?\\d{3,}`, 'iu'))?.[0]).filter(Boolean)));
+    if (example.length) add('warn', 'example', `${p.title} gives an example, ${example.map((s) => `"${s}"`).join(', ')}: describe what is there instead`, [p.id]);
+  }
   // Goals and user types without a journey are reported below. A map that names its goals is a part on purpose.
   const unused = map.slice?.length ? [] : [...things].filter(([id]) => !map.pages.some((p) => p.item === id || p.collections.includes(id)));
   if (unused.length) add('warn', 'unused-thing', `The brief has things that no page of this map shows or lists: ${unused.map(([, w]) => w.word).join(', ')}`);
@@ -253,9 +285,10 @@ export function analyseMap(map, brief) {
   }
   for (const { word, not } of brief?.words ?? []) {
     for (const bad of not) {
-      const re = new RegExp(`(?<!\\p{L})${bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?(?!\\p{L})`, 'iu');
+      const re = new RegExp(pattern(bad), 'iu');
       for (const p of map.pages) {
-        const uses = uniq([p.title, ...p.links.filter((l) => !l.external).map((l) => l.label)].filter((s) => re.test(s)));
+        const wrong = (s) => re.test(withoutLonger(s, bad, agreed));
+        const uses = uniq([...[p.title, ...p.links.filter((l) => !l.external).map((l) => l.label)].filter(wrong), ...(wrong(p.plain) ? [bad] : [])]);
         if (uses.length) add('warn', 'wrong-word', `${p.title} says ${uses.map((s) => `"${s}"`).join(', ')}, but the agreed word is "${word}"`, [p.id]);
       }
     }
@@ -280,7 +313,12 @@ export function analyseMap(map, brief) {
     if (targets.length > 1) add('warn', 'label-drift', `"${same[0].label}" leads to different pages: ${targets.map(name).join(', ')}`, uniq(same.map((l) => l.from)));
   }
   for (const [to, same] of group(named, (l) => l.to)) {
-    const labels = uniq(same.map((l) => l.label));
+    // A name with something added, such as a relation, is still the same name.
+    const target = pages.get(to);
+    const its = agreed.filter((w) => w.id && (w.id === target?.item || target?.collections.includes(w.id)));
+    const own = (l) => target && (l.toLowerCase().includes(target.title.toLowerCase()) || its.some((w) => says(l, w)));
+    const all = uniq(same.map((l) => l.label));
+    const labels = [...all.filter(own).slice(0, 1), ...all.filter((l) => !own(l))];
     if (labels.length > 2) add('info', 'many-names', `${name(to)} is linked under ${labels.length} names: ${labels.map((l) => `"${l}"`).join(', ')}`, [to]);
   }
 
@@ -357,7 +395,8 @@ export function analyseMap(map, brief) {
     const relevant = (c) => !map.slice?.length || (c.for.some((r) => needed.has(r)) && (!c.users.length || c.users.some((u) => present.has(u))));
     for (const c of brief.capabilities) if (relevant(c) && !map.pages.some((p) => p.capabilities.includes(c.id))) add('warn', 'unplaced-capability', `${c.id} "${c.text}" is not on any page`);
   }
-  for (const p of map.pages) if (map.journeys.length && !onJourney.has(p.id)) add('info', 'off-journey', `No journey passes through ${p.title}`, [p.id]);
+  const passed = map.pages.filter((p) => map.journeys.length && !onJourney.has(p.id));
+  if (passed.length) add('info', 'off-journey', `No journey passes through ${passed.map((p) => p.title).join(', ')}. For each: which goal needs it, or can it go?`, passed.map((p) => p.id));
   const unintended = map.pages.flatMap((p) => p.links
     .filter((l) => !l.external && !l.global && pages.has(l.to) && l.to !== p.id && !used.has(`${p.id}>${l.to}`))
     .map((l) => ({ from: p.id, to: l.to, label: l.label })));
