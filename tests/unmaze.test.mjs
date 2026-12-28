@@ -77,6 +77,21 @@ test('a sound map passes, and a broken link does not', () => {
   assert.match(bad.stdout, /ERROR/);
 });
 
+test('a first map that leaves out part of the brief is told so, a deliberate part is not', () => {
+  const { dir, map } = library();
+  assert.doesNotMatch(run(dir, 'check').stdout, /no page of this map/);
+  const brief = join(dir, 'brief.html');
+  writeFileSync(brief, readFileSync(brief, 'utf8')
+    .replace('</dl>\n<dl id="words">', '<dt id="coordinator">Coordinator</dt><dd>Weekly.</dd></dl>\n<dl id="words"><dt id="tool">Tool</dt><dd>Something to borrow.</dd>')
+    .replace('<ul id="goals">', '<ul id="goals"><li id="G2" data-users="coordinator" data-for="R1">See what is missing</li>'));
+  assert.doesNotMatch(run(dir, 'check').stdout, /no page of this map|"See what is missing" has no journey/);
+  const journeys = join(map, '_journeys.html');
+  writeFileSync(journeys, readFileSync(journeys, 'utf8').replace('<meta name="unmaze:goals" content="G1">', ''));
+  const whole = run(dir, 'check').stdout;
+  assert.match(whole, /no page of this map shows or lists: Tool/);
+  assert.match(whole, /"See what is missing" has no journey/);
+});
+
 test('a link test and a rehearsal can be started', () => {
   const { dir } = library();
   const quiz = run(dir, 'quiz', 'desk');
@@ -94,7 +109,11 @@ test('walk serves the map to this computer only', async (t) => {
     child.stdout.on('data', (d) => { out += d; const m = out.match(/http:\/\/localhost:\d+\//); if (m) resolve(m[0].replace('localhost', '127.0.0.1')); }); // Node 18 only tries ::1 for localhost
     child.on('exit', () => reject(new Error(out)));
   });
-  assert.equal((await fetch(url)).status, 200);
+  const overview = await fetch(url);
+  assert.equal(overview.status, 200);
+  const diagram = (await overview.text()).match(/<svg[\s\S]*<\/svg>/)[0];
+  assert.match(diagram, />Take it back<\/text>/);
+  assert.doesNotMatch(diagram, /Red drill/, 'an example on a link stays out of the diagram');
   assert.equal((await fetch(`${url}m/desk/loan.html`)).status, 200);
   assert.equal((await fetch(`${url}m/desk/${encodeURIComponent('../../brief.html')}`)).status, 404);
   const foreign = await fetch(`${url}_unmaze/event`, { method: 'POST', headers: { origin: 'https://example.com' }, body: '{"type":"note"}' });

@@ -7,7 +7,7 @@ These hold in nearly every app people use, whatever its design system. Apply the
 For every kind of thing the app is about:
 
 - **A collection page** lists them: Products. It is named in the plural.
-- **An item page** shows one: Product. It is named in the singular, or by its own name.
+- **An item page** shows one: Product. It is named in the singular.
 - The list leads to the item, and the item leads back to the list.
 
 People work in this rhythm: overview, one item, back to the overview, next item. Where the overview is missing, they feel lost, even if every link works.
