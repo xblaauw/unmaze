@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later. No packages to install and no internet access needed. Starting subagents is used when the agent can, and is optional.
 metadata:
   author: xblaauw
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # Unmaze
@@ -89,6 +89,7 @@ unmaze/
         <page>.html        one bare file per page, linked to the others
         _journeys.html     the paths you intend, one per goal
     001-<decision>/        a kept version, complete, to open with a double-click. Never change it
+      images/              pictures of its graphs, once images or share has made them
     rehearsals/            link tests and walks by agents who tried the map before the user
     walks/<time>/          one walk: every click and note, the report, and which version it was
     received/              only after opening a zip with everything: a later log and notes that are not in now/
@@ -123,14 +124,16 @@ Run it with Node 18 or later, from the user's project, as `node <skill-dir>/scri
 | `walk` | Opens the maps in the browser, waits, and prints a report when the user hands back |
 | `report [--all] [--trace]` | Prints the last report again, or all of them. `--trace` adds every click in order |
 | `graph <map>` | Prints a map as Mermaid, or as data with `--json` |
-| `share [file.zip] [--kind <kind>] [--version <number>]` | Packs one zip that opens in any browser, of the last kept version or another one. `result`: only to look at. `work`, the default: that version, also to go on with in an agent. `everything`: the whole folder of the app, with all versions, walks, tests and conversations. `media`: no zip but a folder to send in a chat, with pictures, a PDF, one html file and a message |
+| `images [--version <number>]` | Makes pictures of the graphs of the last kept version or another one, in `images/` of that version. Opens the user's browser for a moment |
+| `share [file.zip] [--kind <kind>] [--version <number>]` | Packs one zip that opens in any browser, of the last kept version or another one. `result`: only to look at. `work`, the default: that version, also to go on with in an agent. `everything`: the whole folder of the app, with all versions, walks, tests and conversations. Each holds the graphs as pictures, and makes them first when they are not there yet |
 | `open <file.zip>` | Opens such a zip: a new app in its own folder, a new version beside the others. Leaves own work alone |
 
 ## Rules
 
 - **Show the user a map only through `walk`.** Give them the localhost address it prints, never a file path. If you run as a subagent, do not start it yourself: hand the exact `walk` command, with absolute paths and `--dir`, to the agent that talks to the user, who runs it in the background and keeps it running until the user hands back.
-- **For somebody else there is `share`, in four kinds.** If the user did not say which, ask it in one short question, with your guess: looking on a phone or without Unmaze is `media`, only looking on a computer is `result`, going on with it is `work`, an archive or handing over everything is `everything`. Then make it, say in one sentence what is in it, and hand it over. Do not ask for confirmation and do not repeat a warning: the user decides. You never send it yourself.
-  - "Make something I can send on Telegram", or in any other chat, or "pictures of it", is `share --kind media`. It opens the user's browser for a moment, so say that first. Then give the folder, and the message it prints, which they can paste. Without pictures it says why: the html file and the message work without them.
+- **For somebody else there is `share`, in three kinds.** If the user did not say which, ask it in one short question, with your guess: only looking is `result`, going on with it is `work`, an archive or handing over everything is `everything`. Then make it, say in one sentence what is in it, and hand it over. Do not ask for confirmation and do not repeat a warning: the user decides. You never send it yourself.
+  - When the version has no pictures yet, `share` opens the user's browser for a moment to draw them, so say that first. Without a browser the zip is made all the same, and the output says that the pictures are missing and how to add them: pass that on.
+  - "Pictures of it" or "the graphs" is `images`. Give the paths it prints. They are of a kept version and stay with it, so never make or change one yourself.
   - What you share is made of a kept version. When it says that `now/` holds work that is not kept, `keep` that first, or name a version if the user wants an earlier one.
   - The name in it comes from `unmaze/author.txt`, which itself never goes along. Without a name the zip works the same.
   - `work` holds the idea and the log, in the user's own words. `--without idea,log` leaves them out.

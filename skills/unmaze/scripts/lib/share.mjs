@@ -5,37 +5,26 @@ import { analyseAll } from './analyse.mjs';
 import { nextStep } from './next.mjs';
 import { readUnmaze } from './parse.mjs';
 import { KEPT, appOf, appsIn, outerOf, safeName } from './place.mjs';
-import { firstMap, overview, page } from './render.mjs';
+import { imagesIn } from './images.mjs';
+import { dashboard, firstMap } from './render.mjs';
+import { dayIn, fill, speak } from './speak.mjs';
 import { aboutApp, collectTalks, filesBelow, talkPages } from './talks.mjs';
 import { baseOf, notKept, versionName, versionsOf } from './versions.mjs';
 import { TYPES, isBinary, readZip, writeZip, wrong } from './zip.mjs';
 
 export const FORMAT = 2; // 2 can hold everything; what is made to go on with is still 1
 export const KINDS = ['result', 'work', 'everything'];
-/** Not a zip but loose files to send in a chat: see media.mjs. */
-export const MEDIA = 'media';
 export const DISCLAIMER = 'This holds everything we discussed about this unmaze. Be careful who you share it with: it can hold sensitive or secret information.';
 const HOME = 'https://github.com/xblaauw/unmaze';
 export const START = 'open-me.html';
 const OWN_WORDS = ['idea.md', 'log.md'];
 export const SOURCE = /^(idea\.md|brief\.html|log\.md|maps\/[^/]+\/[^/]+\.html)$/;
-/** What the folder of a version holds besides those. */
-export const LOOK = /^(open-me\.html|README\.txt|files\/unmaze\.(css|js)|files\/maps\/[^/]+\/[^/]+\.html)$/;
+/** What the folder of a version holds besides those. Until 0.5 every page was a file of its own, in files/. */
+export const LOOK = /^(open-me\.html|README\.txt|other-maps\/[^/]+\.html|images\/[^/]+\.png|files\/unmaze\.(css|js)|files\/maps\/[^/]+\/[^/]+\.html)$/;
 // In a zip with everything any file may be in the folder, but not what an agent takes as its instructions, or what runs.
 const INSTRUCTS = /(^|\/)(claude|agents?|gemini|skill|copilot-instructions)(\.(local|override))?\.md$/i;
 export const extra = (f) => TYPES.test(f) && !/\.(css|js)$/.test(f) && !INSTRUCTS.test(f) && !/\.[a-z]+\//i.test(f) && !(/^talks\//i.test(f) && !/\.(jsonl|json|md|txt)$/.test(f));
 const version = () => readFileSync(new URL('../../SKILL.md', import.meta.url), 'utf8').match(/^\s+version: "?([\w.-]+)/m)?.[1] ?? 'unknown';
-
-/** Where things are in the zip, seen from a file that lies `up` from its top. */
-const from = (up, first, kind, by) => ({
-  shared: true,
-  by,
-  goOn: kind !== 'result',
-  talks: kind === 'everything' ? `${up}talks/index.html` : null,
-  ui: (file) => `${up}files/${file}`,
-  overview: (map) => (map === first ? `${up}${START}` : `${up}files/maps/${encodeURIComponent(map)}/_overview.html`),
-  page: (map, id) => `${up}files/maps/${encodeURIComponent(map)}/${encodeURIComponent(id)}`,
-});
 
 const goOn = (file) => `
 
@@ -58,7 +47,7 @@ const MONTHS = 'January February March April May June July August September Octo
 const madeBy = (author, date) => { const [y, m, d] = date.split('-').map(Number); return author ? `Made by ${author}, ${d} ${MONTHS[m - 1]} ${y}` : ''; };
 const number = (n) => String(n).padStart(3, '0');
 
-const readme = (name, file, date, kind, own, by, app, marked) => `${name}
+const readme = (name, file, date, kind, own, by, app, marked, others, pictures) => `${name}
 ${'='.repeat(name.length)}
 ${by ? `\n${by}\n` : ''}
 This is a map of an app that has not been built yet, or is going to change: its pages, how they link, and the words for the things in it. It is a sketch to talk about. It says nothing about how the app will look.
@@ -74,30 +63,33 @@ ${kind === 'result' ? '' : goOn(file)}
 
 WHAT IS IN IT
 
-${START}, files/   to look at
-${kind === 'result' ? '' : `${kind === 'everything' ? `talks/                 the conversations about it, to read: open talks/index.html
+${START}           to look at: the whole map, with the graphs and every page
+${others ? 'other-maps/            the other maps of the same app\n' : ''}${pictures ? 'images/                the graphs as pictures, to zoom in on\n' : ''}${kind === 'result' ? '' : `${kind === 'everything' ? `talks/                 the conversations about it, to read: open talks/index.html
 unmaze/                to go on with: ${app ? 'the folder of the app, with every version to open by itself,' : 'the whole folder, with'} the walks, the tests and the conversations as they were kept` : `unmaze/                to go on with: the brief${own.length ? `, ${own.map((f) => ({ 'idea.md': 'the idea', 'log.md': 'the log of the conversation' })[f]).join(', ')}` : ''} and the maps`}
 `}${marked ? 'unmaze.json            which version it is, and when it was made\n' : ''}${kind === 'work' && own.length ? `\n${own.join(' and ')} ${own.length > 1 ? 'hold' : 'holds'} what people said, in their own words. Think of that before you pass this on.\n` : ''}
 Made on ${date} with Unmaze ${version()}.
 `;
 
-/** The name says to people what it is. `open` never looks at it, only at what is inside. What goes to a chat is a folder, the others are a zip. */
+/** The name says to people what it is. `open` never looks at it, only at what is inside. */
 export function shareName(dir, { kind = 'work', author = '', version = null } = {}) {
   const app = appOf(dir) ? basename(appOf(dir)) : safeName(readUnmaze(dir).brief?.name ?? '', 'map');
-  return `${['unmaze', app, kind, version && kind !== 'everything' && number(version.n), author && safeName(author, '').slice(0, 30).replace(/-$/, '')].filter(Boolean).join('-')}${kind === MEDIA ? '' : '.zip'}`;
+  return `${['unmaze', app, kind, version && kind !== 'everything' && number(version.n), author && safeName(author, '').slice(0, 30).replace(/-$/, '')].filter(Boolean).join('-')}.zip`;
 }
 
-/** The copy to look at, of any unmaze folder: [path, text] pairs, with open-me.html on top. */
+/** Which version it is and who made it, in the language of the brief. `about` is what unmaze.json says of the version. */
+export function byLine(brief, about, author, when) {
+  const say = speak(brief?.lang);
+  return [about && `${fill(say.version, { x: number(about.number) })}: ${about.title}`, author && fill(say.madeBy, { x: author, y: dayIn(say, when) })].filter(Boolean).join('. ');
+}
+
+/** The copy to look at, of any unmaze folder: [path, text] pairs. It is the dashboard as `walk` serves it, one file for each map, with open-me.html on top. */
 export function viewable(dir, { kind = 'result', by = '' } = {}) {
   const unmaze = readUnmaze(dir), first = firstMap(unmaze)?.name, results = analyseAll(unmaze);
-  const ui = (name) => readFileSync(new URL(`../ui/${name}`, import.meta.url), 'utf8');
-  const files = [[START, overview(unmaze, results, first, from('', first, kind, by))], ['files/unmaze.css', ui('unmaze.css')], ['files/unmaze.js', ui('unmaze.js')]];
-  for (const map of unmaze.maps) {
-    const at = `files/maps/${map.name}`, site = from('../../../', first, kind, by);
-    if (map.name !== first) files.push([`${at}/_overview.html`, overview(unmaze, results, map.name, site)]);
-    for (const p of map.pages) files.push([`${at}/${p.id}`, page(unmaze, map, p, readFileSync(join(dir, 'maps', map.name, p.id), 'utf8'), site)]);
-  }
-  return files;
+  const file = (map, up = '') => {
+    const at = (name) => (name === first ? `${up}${START}` : `${up}other-maps/${encodeURIComponent(name)}.html`);
+    return dashboard(unmaze, results, map, { site: { shared: true, by, goOn: kind !== 'result', talks: kind === 'everything' ? `${up}talks/index.html` : null, map: at } });
+  };
+  return [[START, file(first)], ...unmaze.maps.filter((m) => m.name !== first).map((m) => [`other-maps/${m.name}.html`, file(m.name, '../')])];
 }
 
 /** The files of any unmaze folder to go on with: [path in that folder, text] pairs. */
@@ -167,12 +159,14 @@ export function pack(dir, file, { kind = 'work', without = [], talks: given = []
   const { brief, maps } = readUnmaze(dir);
   if (!brief) throw new Error('there is no brief yet, so there is nothing to share');
   const date = new Date().toISOString().slice(0, 10), app = kind === 'everything' && about ? about.whole : null, marked = kind !== 'result' || !!about;
-  const by = [about && `Version ${number(about.number)}: ${about.title}`, madeBy(author, (about?.kept ?? date).slice(0, 10))].filter(Boolean).join('. ');
+  const when = (about?.kept ?? date).slice(0, 10), by = [about && `Version ${number(about.number)}: ${about.title}`, madeBy(author, when)].filter(Boolean).join('. ');
+  // The pictures lie beside the version they are of. Making them is up to the command: here they only go along.
+  const pictures = about ? imagesIn(dirname(dir), { brief, maps }) : { files: [], missing: [] };
   const sources = kind === 'result' || app ? [] : sourcesOf(dir, without);
   const own = (app ? sourcesOf(join(app, 'now')) : sources).filter(([f]) => OWN_WORDS.includes(f));
   const all = kind === 'everything' ? addAll(app ? join(app, 'now') : dir, given) : null;
-  const [start, ...look] = viewable(dir, { kind, by });
-  const files = [start, ['README.txt', readme(brief.name || 'Unmaze', file, date, kind, own.map(([f]) => f), by, app, marked)], ...look];
+  const [start, ...look] = viewable(dir, { kind, by: byLine(brief, about, author, when) });
+  const files = [start, ['README.txt', readme(brief.name || 'Unmaze', file, date, kind, own.map(([f]) => f), by, app, marked, maps.length > 1, pictures.files.length)], ...look, ...pictures.files];
   if (marked) {
     const { whole, ...ids } = about ?? {};
     files.push(['unmaze.json', `${JSON.stringify({ format: all ? 2 : 1, skill: 'unmaze', kind, ...(author && { author }), version: version(), made: date, step: nextStep(dir).step, ...ids, ...(author && { author }) }, null, 2)}\n`]);
@@ -186,7 +180,7 @@ export function pack(dir, file, { kind = 'work', without = [], talks: given = []
   const sizes = { look: size([start, ...look]), walks: below('feedback/', 'walks/'), rehearsals: below('rehearsals/'), talks: below('talks/'), read: size(all?.pages ?? []) };
   sizes.sources = size([...sources, ...(all?.files ?? [])]) - sizes.walks - sizes.rehearsals - sizes.talks;
   return {
-    zip, files, all, sizes,
+    zip, files, all, sizes, pictures: { count: pictures.files.length, bytes: size(pictures.files), missing: pictures.missing },
     pages: maps.reduce((n, m) => n + m.pages.length, 0), maps: maps.map((m) => m.name),
     own: own.map(([f, x]) => `${f} (${x.split(/\s+/).filter(Boolean).length} words)`),
     left: OWN_WORDS.filter((f) => existsSync(join(dir, f)) && !own.some(([o]) => o === f)),
