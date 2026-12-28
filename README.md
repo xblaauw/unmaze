@@ -73,8 +73,10 @@ Everything stays on your computer. `walk` serves the map on localhost only and w
 ## Development
 
 ```sh
-node --test tests/*.test.mjs
+node --test tests/unmaze.test.mjs
 ```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to help, and [AGENTS.md](AGENTS.md) how the repo works. Report a security problem [privately](SECURITY.md).
 
 ## License
 
