@@ -4,7 +4,7 @@ The app goes into a sketch, the sketch gets better, and the changes go back into
 
 **1. Interview.** The same layers as in [2-ground-up.md](2-ground-up.md), but mostly confirming when there is a brief. Is it still right? What hurts, or what is coming? Who has that problem, and who else uses the same pages? Read [reference/growth.md](../reference/growth.md) when user types or features are being added.
 
-**2. Clear the table.** Maps and feedback from an earlier exercise are out of date. Remove them once you have checked that they are committed; if they are not, ask first. Keep the brief, and update it with what you just heard.
+**2. Clear the table.** Maps in `now/` from an earlier exercise are out of date. Check that the last version holds them (`keep` says so), and then remove them from `now/` only. Keep the brief, and update it with what you just heard.
 
 **3. Survey.** Draw the slice as it is today, as a map called `current`. Only the goals in question, for every user type that has them, including those who should not notice a change. Usually that is 5 to 20 pages, even in a system with thousands. Read [reference/survey.md](../reference/survey.md) first.
 

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { STEPS, analyseMap, goalsOf } from './analyse.mjs';
 import { readUnmaze } from './parse.mjs';
+import { asWalked } from './place.mjs';
 import { readQuizzes } from './quiz.mjs';
 import { versionOf } from './rehearse.mjs';
 import { readEvents, sessionFiles } from './report.mjs';
@@ -23,7 +24,7 @@ export function nextStep(dir) {
   // What the user last handed back, and whether the map is still as they saw it.
   const file = sessionFiles(dir).pop();
   const end = file && readEvents(file).filter((e) => e.type === 'hand-back').pop();
-  const then = end && existsSync(join(dirname(file), 'maps')) ? readUnmaze(dirname(file)) : null;
+  const walked = end && asWalked(dirname(file)), then = walked ? readUnmaze(walked) : null;
   const seen = then?.maps.find((m) => m.name === end.map);
   const same = seen && maps.find((m) => versionOf(m, brief) === versionOf(seen, then.brief));
   if (same && !end.approved) return step(7, `the user handed "${same.name}" back, and it has not changed since`);

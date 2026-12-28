@@ -17,4 +17,4 @@ Then take the open questions **one at a time**, each with your best guess. This 
 
 **The design system.** People already know how apps behave from the ones they use every day. Borrowing that is worth more than any clever idea, so steer the user towards an established system early: the one their company or platform has, or else a widely known one, such as Material Design. Recommend one and say why. You know these systems; use what they say about navigation, lists and details, and going back. Leave looks and components for later, and if there is a skill for the chosen system, use it there. If the user does not want to choose yet, go on with the common conventions and leave it as an open question.
 
-**Gate:** give the user the brief in a few lines, with the gaps and orphans, and ask whether it is right. Finishing the questions is not a yes. Then add `brief` to `unmaze:settled`.
+**Gate:** give the user the brief in a few lines, with the gaps and orphans, and ask whether it is right. Finishing the questions is not a yes. Then add `brief` to `unmaze:settled`, and `keep "The brief"`: the first version.

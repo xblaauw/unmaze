@@ -4,7 +4,7 @@ Unless they already have, invite it in one short message:
 
 > Tell me everything, in any order: what it is, who it is for, screens you picture, things that worry you, features for later. It can be messy, and speaking it is fine. I will sort it out, and then we go through it one step at a time.
 
-Do not interrupt, ask or correct while they pour. Then run `init`, and save what they said as it is in `unmaze/idea.md`. Sort it by the layers of step 2: why, people, things, life, jobs, and give back a short overview: what you heard in each layer, where it contradicts itself, and what is missing. Ideas about pages, features and looks are welcome, but come later: put them under `parked` in the brief, say that they are safe there, and come back to them in step 4, or hand them to the design skill.
+Do not interrupt, ask or correct while they pour. Then run `init`, and save what they said as it is in `idea.md`, beside the brief that `init` made. Sort it by the layers of step 2: why, people, things, life, jobs, and give back a short overview: what you heard in each layer, where it contradicts itself, and what is missing. Ideas about pages, features and looks are welcome, but come later: put them under `parked` in the brief, say that they are safe there, and come back to them in step 4, or hand them to the design skill.
 
 Never build on the dump as if it were agreed. It is raw material, and half of it will change.
 

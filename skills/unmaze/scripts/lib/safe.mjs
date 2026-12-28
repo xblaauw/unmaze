@@ -40,5 +40,6 @@ export function clean(source) {
 }
 
 // And should something slip through: the browser only runs what carries this number, and sends nothing anywhere else.
+// A picture can only be one that is in the page itself: that is the empty icon in render.mjs, so that no browser asks for a favicon.ico and is refused.
 export const nonce = randomBytes(16).toString('base64url');
-export const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'">`;
+export const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">`;
