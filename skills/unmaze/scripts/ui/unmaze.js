@@ -1,29 +1,15 @@
-// Runs in the overview and on every page. Records where the user goes and what they say.
+// Runs in the dashboard, and in the comparing of versions. Shows one place at a time, and records where the user goes and what they say.
 (() => {
-  const C = window.UNMAZE;
+  const C = window.UNMAZE, { say } = C;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  // To a browser every file of a shared zip can be a site of its own. So who is looking, and the goal they walk, travel along in the address.
-  let [view, carried] = location.hash.slice(1).split('&s=');
-  let carry = {};
-  if (C.shared && carried) try { carry = JSON.parse(decodeURIComponent(carried)) ?? {}; } catch { /* then start afresh */ }
-  const hash = (v) => (Object.keys(carry).length ? `#${v}&s=${encodeURIComponent(JSON.stringify(carry))}` : v && `#${v}`);
-  const mark = () => { try { history.replaceState(null, '', hash(view) || '#'); } catch { /* the address then stays as it was */ } };
-  const travel = (to) => (C.shared ? to.replace(/#.*$/, '') + hash('') : to);
-  if (C.shared) for (const type of ['click', 'auxclick']) {
-    addEventListener(type, (e) => {
-      const a = e.target.closest?.('a[href]'), to = a?.getAttribute('href');
-      if (to && !/^(#|[a-z][\w+.-]*:)/i.test(to)) a.setAttribute('href', travel(to));
-    }, true);
-  }
-  const travels = (k) => C.shared && (k === 'as' || k === 'walk');
+  const fill = (text, values) => { const [one, more] = text.split('|'); return (more != null && values.n !== 1 ? more : one).replace(/\{([nxy])\}/g, (all, k) => values[k] ?? all); };
   const store = {
-    get(k) { if (travels(k)) return carry[k] ?? null; try { return JSON.parse(sessionStorage.getItem(`unmaze-${k}`)); } catch { return null; } },
-    set(k, v) {
-      if (travels(k)) { if (v == null) delete carry[k]; else carry[k] = v; mark(); return; }
-      try { if (v == null) sessionStorage.removeItem(`unmaze-${k}`); else sessionStorage.setItem(`unmaze-${k}`, JSON.stringify(v)); } catch { /* then only for this page */ }
-    },
+    get(k) { try { return JSON.parse(sessionStorage.getItem(`unmaze-${k}`)); } catch { return null; } },
+    set(k, v) { memory[k] = v; try { if (v == null) sessionStorage.removeItem(`unmaze-${k}`); else sessionStorage.setItem(`unmaze-${k}`, JSON.stringify(v)); } catch { /* then only until it is loaded again */ } },
   };
+  const memory = {}; // a browser can refuse to store anything for a file
+  const recall = (k) => (k in memory ? memory[k] : (memory[k] = store.get(k)));
   // How someone likes to look at a map outlives the tab.
   const liked = {
     get(k) { try { return localStorage.getItem(`unmaze-${k}`); } catch { return null; } },
@@ -32,12 +18,20 @@
   const tab = store.get('tab') ?? Math.random().toString(36).slice(2, 8);
   store.set('tab', tab);
   const post = async (event) => {
-    if (C.shared) return; // nobody is listening, and the pages say so
+    if (C.shared) return; // nobody is listening, and the overview says so
     const res = await fetch('/_unmaze/event', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...event, tab }) });
     if (!res.ok) throw new Error(await res.text());
   };
   const quietly = (event) => post(event).catch(() => {}); // a missed click must not get in the way
-  const pageUrl = (page) => C.at.pages + encodeURIComponent(page);
+  const look = (what) => quietly({ type: 'look', map: C.map, page: here ?? undefined, what });
+  const placeOf = (id) => `#${encodeURIComponent(id)}`;
+  const at = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
+  /** Another address for the same place, without going anywhere. */
+  const mark = (hash) => { try { history.replaceState({ unmaze: true }, '', hash); } catch { /* the address then stays as it was */ } };
+  let here; // the page that is shown, or null for the overview
+  /** Who is looking: one person, or '' for everyone. */
+  const as = () => (Object.hasOwn(C.people, recall('as') ?? '') ? recall('as') : '');
+  const mine = (list) => !as() || list.includes(as());
 
   // Explanations open on hover, focus or tap, and stay inside the window.
   const explain = (h) => {
@@ -51,7 +45,7 @@
       tip.style.top = `${at.bottom + 6 + box.height > innerHeight ? Math.max(8, at.top - box.height - 6) : at.bottom + 6}px`;
       // What people have to look up is worth knowing; passing over it is not.
       clearTimeout(timer);
-      if (!told) timer = setTimeout(() => { told = true; quietly({ type: 'look', map: C.map, page: C.page ?? undefined, what: `read the explanation of ${button.dataset.word ?? button.getAttribute('aria-label').replace('Explain: ', '')}` }); }, 800);
+      if (!told) timer = setTimeout(() => { told = true; look(`read the explanation of ${button.dataset.word ?? button.dataset.about}`); }, 800);
     };
     h.addEventListener('mouseenter', show);
     h.addEventListener('mouseleave', hide);
@@ -63,18 +57,18 @@
   };
   $$('.hint').forEach(explain);
 
-  // The agreed words, with their meaning: marked once in the text of the page, and on hover for links.
-  function markWords() {
+  // The agreed words, with their meaning: marked once in the text of each page, and on hover for links.
+  let marks = 0;
+  function markWords(section) {
     if (!C.words?.length) return;
     const any = () => new RegExp(C.words.map((w) => `(${w.pattern})`).join('|'), 'giu');
     const wordOf = (m) => C.words[m.slice(1, C.words.length + 1).findIndex((x) => x != null)];
-    $$('body a[href]').filter((a) => !a.closest('.unmaze-bar, .unmaze-foot')).forEach((a) => {
-      const about = new Set([...a.textContent.matchAll(any())].map(wordOf));
+    $$('[data-label]', section).forEach((a) => {
+      const about = new Set([...a.dataset.label.matchAll(any())].map(wordOf));
       if (about.size && !a.title) a.title = [...about].map((w) => `${w.word}: ${w.about}`).join('\n');
     });
-    const texts = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, script, style, [hidden], .unmaze-bar, .unmaze-foot')) texts.push(walker.currentNode);
+    const texts = [], walker = document.createTreeWalker($('.body', section), NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, summary, label, select, textarea, [hidden]')) texts.push(walker.currentNode);
     const told = new Set();
     for (let node of texts) {
       let gone = 0; // the part of this text that comes before the marks made so far
@@ -89,12 +83,12 @@
         mark.className = 'hint word';
         button.type = 'button';
         button.dataset.word = w.word;
-        tip.id = `word-${told.size}`;
+        tip.id = `unmaze-word-${++marks}`;
         tip.setAttribute('role', 'tooltip');
         tip.textContent = `${w.word}: ${w.about}`;
         button.setAttribute('aria-describedby', tip.id);
         word.replaceWith(mark);
-        if (!mark.closest('h1')) button.innerHTML = w.icon; // a title has its own
+        button.innerHTML = w.icon;
         button.append(word);
         mark.append(button, tip);
         explain(mark);
@@ -102,105 +96,179 @@
     }
   }
 
-  function onPage() {
-    const output = $('.unmaze-bar output');
-    const walk = () => { const w = store.get('walk'); return w && w.map === C.map ? w : null; };
-    // Links in page order, before the header's own: the same order the parser counts in.
-    const links = $$('body a[href]').filter((a) => !a.closest('.unmaze-bar, .unmaze-foot'));
-    const as = () => { const id = store.get('as'); return C.people[id] ? id : null; };
+  /** The whole dashboard: which place is shown, as whom, and what is going on there. */
+  function onDashboard() {
+    const over = $('#overview'), pages = $$('main > .page'), note = $('#unmaze-note'), toast = $('.toast'), walkDock = $('#unmaze-walk'), guideDock = $('#unmaze-guide'), pending = $('#unmaze-pending');
+    const ready = new WeakSet();
+    let via = null, scrolled = 0, guide = null, stepped = false, quiet = 0;
+    document.documentElement.classList.add('js');
+    try { history.scrollRestoration = 'manual'; } catch { /* then the browser does it its own way */ }
+    // Start as the person who comes first: text for several people at once is hard to read. '' is a choice for everyone.
+    if (recall('as') == null && C.first) store.set('as', C.first);
+    const walk = () => { const w = recall('walk'); return w && w.map === C.map ? w : null; };
+    const tell = (text) => { clearTimeout(quiet); toast.textContent = text; if (text) quiet = setTimeout(() => { toast.textContent = ''; }, 6000); };
+    const section = () => pages.find((p) => p.id === here) ?? over;
+
     const showAs = () => {
-      const id = as();
-      links.forEach((a, i) => { (a.closest('li') ?? a).hidden = !!id && C.hidden[id].includes(i); });
-      // Text meant for others goes too, so each person reads only their own page.
-      $$('[data-users]:not(a)').forEach((n) => { n.hidden = !!id && !n.dataset.users.split(/[\s,]+/).some((u) => C.kinds[id].includes(u)); });
-      $('#unmaze-as').innerHTML = !id ? '' : C.pages[C.page].includes(id) ? `As ${C.named[id]}` : `${C.named[id]} cannot open this page`;
+      const id = as(), w = walk();
+      document.documentElement.classList.toggle('as-one', !!id);
+      $$('.people [data-as]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.as === id)); b.disabled = !!(w && here); });
+      const chip = $('.people [aria-pressed=true]'), bar = chip?.parentElement;
+      if (chip) bar.scrollLeft = chip.offsetLeft - bar.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2;
+      // What is meant for others goes, so each person reads only their own page.
+      const own = $$('[data-for]', section()).filter((n) => !n.closest('#views'));
+      own.forEach((n) => n.classList.toggle('off', !mine(n.dataset.for.split(' '))));
+      $$('.body li', section()).forEach((li) => {
+        const links = $$('[data-label]', li);
+        if (links.length) li.classList.toggle('off', links.every((a) => a.classList.contains('off')) || (!!li.dataset.for && !mine(li.dataset.for.split(' '))));
+      });
+      const others = $$('.goals > .off', over).length, more = $('#more-goals');
+      more.hidden = !others;
+      if (others) $('span', more).textContent = fill(say.othersGoals, { n: others });
     };
+    const become = (id) => { store.set('as', id); showAs(); graphs.become(); };
+    $$('button[data-as]').filter((b) => !b.closest('.body')).forEach((b) => b.addEventListener('click', () => {
+      become(b.dataset.as);
+      look(`looked as ${C.people[b.dataset.as] ?? 'Everyone'}`);
+      showGuide();
+    }));
+
+    // Somebody who shows the way: which button to press next, on the page where it is. This is not a walk, so it is not counted as one.
+    const links = (el) => $$('.body [data-label]', el).filter((a) => a.getClientRects().length);
+    const showGuide = () => {
+      $$('.here').forEach((a) => a.classList.remove('here'));
+      guideDock.hidden = !guide;
+      if (!guide) return;
+      const { steps } = guide, now = steps[guide.at], next = steps[guide.at + 1], off = here !== now.to, count = `${guide.at + 1}/${steps.length} · `;
+      const link = !off && next?.by && links(section()).find((a) => a.getAttribute('href') === placeOf(next.to) && a.dataset.label === next.by);
+      if (link) { link.classList.add('here'); if (link.getBoundingClientRect().bottom > innerHeight - guideDock.offsetHeight) link.scrollIntoView({ block: 'center' }); }
+      $('p', guideDock).textContent = off ? C.pages[now.to].title : count + (!next ? say.wasIt : next.by ? fill(say.tap, { x: next.by }) : C.pages[next.to].title);
+      const go = $('[data-next]', guideDock);
+      go.textContent = off ? say.toPath : say.next;
+      go.hidden = !off && !next;
+    };
+    const startGuide = (journey) => {
+      const j = C.journeys[journey], who = j.ways[as()] ? as() : Object.keys(j.ways)[0], w = walk();
+      // Who is shown the way does not find it alone any more, so a walk that is going on ends here.
+      if (w) { if (w.goal === j.goal) quietly({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, outcome: 'gave-up' }); store.set('walk', null); }
+      if (who !== as() && (as() || j.users.length)) become(who);
+      guide = { steps: j.ways[who], at: 0 };
+      look(`was shown the way for ${j.goal}`);
+      stepped = true;
+      go(guide.steps[0].to);
+    };
+    $('[data-next]', guideDock).addEventListener('click', () => { if (here === guide.steps[guide.at].to) guide.at++; stepped = true; go(guide.steps[guide.at].to); });
+    $('[data-stop]', guideDock).addEventListener('click', () => { guide = null; showGuide(); });
+
     const showWalk = () => {
-      showAs();
       const w = walk();
-      $('#unmaze-walk').hidden = !w;
-      if (w) $('#unmaze-walk strong').textContent = `Goal: ${w.title}`;
-      $('#unmaze-situation').textContent = w?.situation ?? '';
+      walkDock.hidden = !w || !here;
+      pending.hidden = !w || !!here;
+      if (!w) return;
+      $('strong', walkDock).textContent = fill(say.goal, { x: w.title });
+      $('#unmaze-situation').textContent = w.situation ?? '';
+      $('p', pending).textContent = pending.dataset.asks.replace('{x}', () => w.title);
     };
-    const visit = (back) => {
-      const via = store.get('via');
-      store.set('via', null);
-      quietly({ type: 'visit', map: C.map, page: C.page, walk: walk()?.id, via: via?.label, from: via?.from, back });
+
+    /** Shows a place. `back` says that somebody was there before and went back, or forward again. */
+    const arrive = (id, back) => {
+      const page = pages.find((p) => p.id === id), first = here === undefined, was = here;
+      here = page ? id : null;
+      if (page && !stepped && guide?.steps[guide.at + 1]?.to === id && (was !== id || via)) guide.at++;
+      else if (page && back && guide?.steps[guide.at - 1]?.to === id) guide.at--;
+      stepped = false;
+      if (!page) guide = null;
+      over.hidden = !!page;
+      pages.forEach((p) => { p.hidden = p !== page; });
+      if (note) note.hidden = !page;
+      tell('');
+      if (page && !ready.has(page)) { ready.add(page); markWords(page); }
+      showAs();
+      showWalk();
+      document.title = page ? `${C.pages[id].title} · ${C.app}` : C.app;
+      if (page) {
+        scrollTo(0, 0);
+        if (!first) $('h1', page).focus({ preventScroll: true });
+        if (!mine(C.pages[id].for)) tell(fill(say.cannotHere, { x: C.people[as()] }));
+        quietly({ type: 'visit', map: C.map, page: id, walk: walk()?.id, via: via?.label, from: via?.from, back });
+      } else {
+        if (first || was) quietly({ type: 'overview', map: C.map, as: as() || undefined, back: back || undefined });
+        graphs.enter(id);
+        if (!first) scrollTo(0, was ? scrolled : 0);
+      }
+      via = null;
+      showGuide();
     };
-    showWalk();
-    $$('h1').find((h) => !h.closest('.unmaze-bar, .unmaze-foot'))?.insertAdjacentHTML('afterbegin', C.icons.title);
-    links.forEach((a, i) => a.insertAdjacentHTML('afterbegin', C.icons.links[i] ?? ''));
-    markWords();
-    visit(performance.getEntriesByType('navigation')[0]?.type === 'back_forward');
-    addEventListener('pageshow', (e) => { if (e.persisted) { showWalk(); visit(true); } });
+    /** Goes to a place. Where somebody is already, the address does not change, but it counts all the same. */
+    const go = (id) => { if (here === id) arrive(id, false); else location.hash = placeOf(id); };
 
     document.addEventListener('click', (e) => {
-      const a = e.target.closest?.('a[href]');
-      if (!a || a.closest('.unmaze-bar')) return;
-      const label = a.textContent.trim();
-      if (a.hasAttribute('data-unmaze')) { store.set('via', { from: C.page, label: '(comes from)' }); return; }
-      const href = a.getAttribute('href').trim();
-      const external = /^([a-z][\w+.-]*:|\/\/)/i.test(href);
-      const to = external ? href : href.replace(/^\.\//, '').replace(/[?#].*$/, '');
-      if (external || (to && !C.pages[to]) || (to && as() && !C.pages[to].includes(as()))) {
+      if (here === null) scrolled = scrollY;
+      const a = e.target.closest?.('.page a[href], .page [data-nowhere]');
+      if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (a.closest('.foot')) { via = { from: here, label: '(comes from)' }; return; }
+      const { label, nowhere } = a.dataset, to = nowhere ? a.dataset.to : decodeURIComponent(a.getAttribute('href').slice(1));
+      if (nowhere || !mine(C.pages[to].for)) {
         e.preventDefault(); // nothing in the map to show: note it and stay
-        quietly({ type: 'follow', map: C.map, page: C.page, to, via: label, walk: walk()?.id });
-        output.textContent = external ? `"${label}" leaves the app.` : C.pages[to] ? `${C.people[as()]} cannot open that page.` : `"${label}" has no page yet.`;
-      } else store.set('via', { from: C.page, label });
+        quietly({ type: 'follow', map: C.map, page: here, to, via: label, walk: walk()?.id });
+        tell(nowhere ? fill(say[nowhere], { x: label }) : fill(say.cannot, { x: C.people[as()] }));
+        return;
+      }
+      via = { from: here, label };
+      if (to === here) { e.preventDefault(); arrive(to, false); }
     });
+    addEventListener('hashchange', () => {
+      const back = !!history.state?.unmaze; // a place gets this mark when somebody is there, so it has it only the next time
+      if (back) via = null;
+      mark(location.hash);
+      arrive(at(), back);
+    });
+    addEventListener('pageshow', (e) => { if (e.persisted) arrive(at(), true); });
 
-    $('#unmaze-note')?.addEventListener('submit', async (e) => {
+    note?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const input = $('#unmaze-text');
-      const text = input.value.trim();
-      if (!text) { output.textContent = 'Type something first.'; input.focus(); return; }
-      const w = walk();
+      const input = $('#unmaze-text'), text = input.value.trim(), w = walk();
+      if (!text) { tell(say.typeFirst); input.focus(); return; }
       try {
-        await post({ type: 'note', kind: e.submitter?.value || 'note', text, map: C.map, page: C.page, walk: w?.id, goal: w?.goal });
+        await post({ type: 'note', kind: e.submitter?.value || 'note', text, map: C.map, page: here, walk: w?.id, goal: w?.goal });
         input.value = '';
-        output.textContent = 'Saved.';
-      } catch { output.textContent = 'Not saved: Unmaze is not running.'; }
+        tell(say.saved);
+      } catch { tell(say.notSaved); }
     });
 
-    $$('#unmaze-walk [data-end]').forEach((b) => b.addEventListener('click', async () => {
+    // Few people say when they are done, so the overview asks it too.
+    $$('[data-end]', walkDock).concat($$('[data-end]', pending)).forEach((b) => b.addEventListener('click', async () => {
       const w = walk();
-      try {
-        await post({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, page: C.page, outcome: b.dataset.end });
-      } catch { output.textContent = 'Not saved: Unmaze is not running.'; return; }
+      try { await post({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, page: here ?? undefined, outcome: b.dataset.end }); } catch { tell(say.notSaved); return; }
       store.set('walk', null);
-      location.href = travel(C.at.overview);
+      if (here) go('overview'); else { showWalk(); showAs(); }
     }));
+    $$('[data-walk]', over).forEach((b) => b.addEventListener('click', async () => {
+      const journey = Number(b.dataset.walk), j = C.journeys[journey];
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const who = j.users.includes(as()) ? as() : j.users[0] ?? null;
+      try { await post({ type: 'walk-start', walk: id, map: C.map, goal: j.goal, journey, as: who }); } catch { tell(say.notSaved); return; }
+      guide = null;
+      store.set('walk', { id, map: C.map, goal: j.goal, title: j.title, situation: j.situation });
+      become(who ?? '');
+      go(j.start);
+    }));
+    $$('[data-guide]', over).forEach((b) => b.addEventListener('click', () => startGuide(Number(b.dataset.guide))));
+
+    const graphs = onOverview();
+    const again = performance.getEntriesByType('navigation')[0]?.type === 'back_forward', start = at();
+    mark(location.hash || '#overview');
+    arrive(start, again);
   }
 
+  /** The graphs, and what goes with them on the overview. Gives back what has to happen when somebody comes there, or looks as another person. */
   function onOverview() {
     const V = C.compare; // several versions of the map in one drawing, of which one is shown
     let shown = V?.last, lit = new Set();
-    const look = (what) => quietly({ type: 'look', map: C.map, what });
-    // Start as the person who comes first: text for several people at once is hard to read. '' is a choice for everyone.
-    if (store.get('as') == null && C.first) store.set('as', C.first);
     if (V) look('looked at what changed');
-    else quietly({ type: 'overview', map: C.map, as: store.get('as') || undefined });
-    addEventListener('pageshow', (e) => { if (e.persisted && !V) { quietly({ type: 'overview', map: C.map, back: true }); showPending(); } });
-
-    // Few people say when they are done, so ask when they come back.
-    const pending = $('#unmaze-pending');
-    const showPending = () => {
-      const w = store.get('walk');
-      pending.hidden = !w;
-      if (w) $('strong', pending).textContent = w.title;
-    };
-    if (pending) showPending();
-    if (pending) $$('button', pending).forEach((b) => b.addEventListener('click', () => {
-      const w = store.get('walk');
-      if (w) quietly({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, outcome: b.dataset.end });
-      store.set('walk', null);
-      showPending();
-    }));
-    $$('details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) look(`opened "${$('summary', d).textContent.trim()}"`); }));
+    $$('#overview details, .compare details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) look(`opened "${$('summary', d).textContent.trim()}"`); }));
 
     const root = $('#views');
-    const pick = $('#as');
-    const mine = (list) => !pick?.value || list.includes(pick.value);
     const links = C.links.map((l, i) => ({ ...l, i }));
     const esc = (s) => { const el = document.createElement('i'); el.textContent = s; return el.innerHTML; };
     const nodes = $$('.node', root), edges = $$('.edge', root), boxes = $$('.box', root);
@@ -237,12 +305,6 @@
       });
       $$('.count', root).forEach((t) => { t.textContent = t.closest('.box').dataset.pages.split(' ').filter((id) => mine(C.pages[id].for)).length; });
     };
-    if (pick) {
-      const wanted = store.get('as');
-      if ([...pick.options].some((o) => o.value === wanted)) pick.value = wanted;
-      pick.addEventListener('change', () => { store.set('as', pick.value); showAs(); again(); look(`looked as ${pick.selectedOptions[0].textContent}`); });
-    }
-
     // The path of a goal, the same in every view.
     let traced = null;
     const clear = () => {
@@ -275,10 +337,11 @@
     const behind = $('#behind');
     let chosen = null;
     const chip = (id) => C.pages[id].chip;
+    const openIt = (id) => `<a class='open-it' href='${placeOf(id).replace(/'/g, '%27')}'>${say.openPage}</a>`;
     const rows = (list, both) => `<ul>${list.map((l) => `<li>${both || both == null ? chip(l.from) : ''}<span class="via">${esc(l.label)}</span>${both || both === false ? chip(l.to) : ''}</li>`).join('')}</ul>`;
     const block = (title, list, both) => (list.length ? `<div><h4>${title} (${list.length})</h4>${rows(list, both)}</div>` : '');
-    const say = (title, body) => {
-      behind.innerHTML = `<button type="button" class="shut-it" aria-label="Close">×</button><h3>${title}</h3>${body}`;
+    const tellOf = (title, body) => {
+      behind.innerHTML = `<button type="button" class="shut-it" aria-label="${say.close}">×</button><h3>${title}</h3>${body}`;
       behind.hidden = false;
       $('.shut-it', behind).addEventListener('click', () => choose(null));
     };
@@ -293,16 +356,16 @@
       light(what);
       if (what.page) {
         const p = C.pages[what.page];
-        say(esc(p.title), `<p>${esc(p.about)} <a href="${pageUrl(what.page)}">Open this page</a> <button type="button" id="to-focus">Put it in Focus</button></p><div class="sides">${block('Leads here', usable().filter((l) => l.to === what.page), null)}${block('Leads to', usable().filter((l) => l.from === what.page), false)}</div>`);
+        tellOf(esc(p.title), `<p>${esc(p.about)} ${openIt(what.page)} <button type="button" id="to-focus">${say.toFocus}</button></p><div class="sides">${block(say.leadsHere, usable().filter((l) => l.to === what.page), null)}${block(say.leadsTo, usable().filter((l) => l.from === what.page), false)}</div>`);
         $('#to-focus').addEventListener('click', () => { focusOn(what.page); show('focus', true); });
       } else if (what.box) {
         const inside = what.box.dataset.pages.split(' ');
         const [from, to] = [(l) => inside.includes(l.from), (l) => inside.includes(l.to)];
-        say(esc(what.box.dataset.name), `<div class="way">${inside.filter((id) => mine(C.pages[id].for)).map(chip).join(' ')}</div><div class="sides">${block('Leads here', usable().filter((l) => to(l) && !from(l)), true)}${block('Leads to', usable().filter((l) => from(l) && !to(l)), true)}${block('Between these pages', usable().filter((l) => from(l) && to(l)), true)}</div>`);
+        tellOf(esc(what.box.dataset.name), `<div class="way">${inside.filter((id) => mine(C.pages[id].for)).map(chip).join(' ')}</div><div class="sides">${block(say.leadsHere, usable().filter((l) => to(l) && !from(l)), true)}${block(say.leadsTo, usable().filter((l) => from(l) && !to(l)), true)}${block(say.between, usable().filter((l) => from(l) && to(l)), true)}</div>`);
       } else {
         const seen = behindLine(what.line).filter((l) => mine(l.for)), forth = (l) => goesForth(what.line, l);
         const [one, two] = what.line.dataset.ends?.split('|') ?? [C.pages[what.line.dataset.from].title, C.pages[what.line.dataset.to].title];
-        say(`${esc(one)} and ${esc(two)}`, `<div class="sides">${block(`To ${esc(two)}`, seen.filter(forth), true)}${block(`To ${esc(one)}`, seen.filter((l) => !forth(l)), true)}</div>`);
+        tellOf(esc(fill(say.and, { x: one, y: two })), `<div class="sides">${block(esc(fill(say.to, { x: two })), seen.filter(forth), true)}${block(esc(fill(say.to, { x: one })), seen.filter((l) => !forth(l)), true)}</div>`);
       }
       showAs();
       root.style.setProperty('--behind', `${behind.offsetHeight}px`);
@@ -388,7 +451,7 @@
     addEventListener('scroll', () => { tip.hidden = true; }, { passive: true, capture: true });
 
     // Focus: one page in the middle, and a way back to where you were.
-    let trail = (store.get('trail') ?? []).filter((id) => C.pages[id]);
+    let trail = (recall('trail') ?? []).filter((id) => C.pages[id]);
     if (!trail.length) trail = [C.pages['index.html'] ? 'index.html' : Object.keys(C.pages)[0]];
     const focusOn = (id) => { trail = [...trail, id].slice(-12); drawFocus(); };
     const drawFocus = () => {
@@ -400,12 +463,12 @@
       const side = (list, end, menu) => (list.length ? `<ul>${joined(list, end).map(({ other, list: ls }) => {
         const via = `<span class="via${ls.every((l) => l.kind === 'back') ? ' back' : ''}">${esc([...new Set(ls.map((l) => l.label))].join(' / '))}</span>`;
         return `<li>${end === 'from' ? chip(other) + via : via + chip(other)}</li>`;
-      }).join('')}</ul>` : menu ? '' : '<p>Nothing.</p>');
+      }).join('')}</ul>` : menu ? '' : `<p>${say.nothing}</p>`);
       const menu = Object.keys(C.pages).filter((x) => C.pages[x].nav && x !== id && mine(C.pages[x].for));
-      $('#view-focus .map').innerHTML = `<p class="trail"><button type="button"${trail.length > 1 ? '' : ' disabled'}>← Back</button> ${trail.slice(-6, -1).map((x) => esc(C.pages[x].title)).join(' → ')}</p>
-<div class="focus"><section><h3>Leads here</h3>${p.nav ? '<p>Every page, by the global nav.</p>' : ''}${side(usable().filter((l) => l.to === id), 'from', p.nav)}</section>
-<div class="middle">${p.chip}<p>${esc(p.about)}</p>${mine(p.for) ? '' : `<p><strong>${esc(pick.selectedOptions[0].textContent)} cannot open this page.</strong></p>`}<p><a href="${pageUrl(id)}">Open this page</a></p></div>
-<section><h3>From here</h3>${side(usable().filter((l) => l.from === id), 'to', menu.length)}${menu.length ? `<p>By the global nav:</p><div class="way">${menu.map(chip).join(' ')}</div>` : ''}</section></div>`;
+      $('#view-focus .map').innerHTML = `<p class="trail"><button type="button"${trail.length > 1 ? '' : ' disabled'}>← ${say.back}</button> ${trail.slice(-6, -1).map((x) => esc(C.pages[x].title)).join(' → ')}</p>
+<div class="focus"><section><h3>${say.leadsHere}</h3>${p.nav ? `<p>${say.everyPage}</p>` : ''}${side(usable().filter((l) => l.to === id), 'from', p.nav)}</section>
+<div class="middle">${p.chip}<p>${esc(p.about)}</p>${mine(p.for) ? '' : `<p><strong>${esc(fill(say.cannotHere, { x: C.people[as()] }))}</strong></p>`}<p>${openIt(id)}</p></div>
+<section><h3>${say.fromHere}</h3>${side(usable().filter((l) => l.from === id), 'to', menu.length)}${menu.length ? `<p>${say.byMenu}</p><div class="way">${menu.map(chip).join(' ')}</div>` : ''}</section></div>`;
       $('.trail button').addEventListener('click', () => { trail.pop(); drawFocus(); });
       $$('.focus a.node').forEach((a) => a.addEventListener('click', (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || a.dataset.page === id) return;
@@ -437,7 +500,7 @@
       drawing.style.height = `${drawing.viewBox.baseVal.height * scale}px`;
       const beyond = map.scrollWidth - map.clientWidth, wide = beyond > 1;
       map.classList.toggle('wide', wide);
-      for (const [k, v] of Object.entries({ tabindex: 0, role: 'region', 'aria-label': 'The drawing, scrolls sideways' })) if (wide) map.setAttribute(k, v); else map.removeAttribute(k);
+      for (const [k, v] of Object.entries({ tabindex: 0, role: 'region', 'aria-label': say.scrolls })) if (wide) map.setAttribute(k, v); else map.removeAttribute(k);
       if (wide) map.after(slide); else slide.remove();
       map.scrollLeft = middle * map.scrollWidth - map.clientWidth / 2;
       slide.max = beyond;
@@ -475,9 +538,8 @@
       if (V) { moved?.(asked); return; }
       if (!asked) return;
       liked.set('view', root.dataset.view);
-      view = root.dataset.view;
-      mark();
-      look(`looked at the view ${$('strong', tab).textContent}`);
+      mark(`#${root.dataset.view}`);
+      look(`looked at the view ${tab.dataset.name}`);
     };
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => show(t.id.slice(4), true));
@@ -502,8 +564,7 @@
         const a = new URLSearchParams({ view: root.dataset.view, at: side });
         if (at >= 0) a.set('change', at + 1);
         if (part != null) a.set('part', part + 1);
-        view = String(a);
-        mark();
+        mark(`#${a}`);
       };
       const away = (el) => {
         const { page, word, of, state, links: list, from } = el.dataset, gone = (where) => !isIn(where, shown);
@@ -599,7 +660,7 @@
         show(wanted ?? V.changes[at]?.view ?? root.dataset.view ?? 'network');
         reveal(paint());
       };
-      const said = store.get('judged') ?? {};
+      const said = recall('judged') ?? {};
       items.forEach((li, i) => {
         const { title, version } = V.changes[i], key = `${C.map} ${version} ${title}`, input = $('input', li), output = $('output', li);
         const showSaid = () => {
@@ -661,13 +722,12 @@
     showAs();
     drawFocus();
     setIcons();
-    if (V) { comparing(); return; }
-    show(view || liked.get('view'));
+    if (V) { comparing(); return null; }
 
-    $$('[data-path]').forEach((b) => b.addEventListener('click', () => {
+    $$('[data-path]', $('#overview')).forEach((b) => b.addEventListener('click', () => {
       const same = traced?.join('|') === b.dataset.path;
       traced = same ? null : b.dataset.path.split('|');
-      $$('[data-path]').forEach((x) => x.setAttribute('aria-pressed', String(!same && x === b)));
+      $$('[data-path]', $('#overview')).forEach((x) => x.setAttribute('aria-pressed', String(!same && x === b)));
       choose(null);
       if (same) return;
       look(`showed the path ${b.dataset.path.split('|').join(' > ')}`);
@@ -676,38 +736,38 @@
     }));
     $('#show-global')?.addEventListener('change', (e) => root.classList.toggle('show-global', e.target.checked));
 
-    $$('[data-walk]').forEach((b) => b.addEventListener('click', async () => {
-      const journey = Number(b.dataset.walk), j = C.journeys[journey];
-      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      const as = j.users.includes(store.get('as')) ? store.get('as') : j.users[0] ?? null;
-      try { await post({ type: 'walk-start', walk: id, map: C.map, goal: j.goal, journey, as }); } catch { alert('Unmaze is not running.'); return; }
-      store.set('walk', { id, map: C.map, goal: j.goal, title: j.title, situation: j.situation });
-      store.set('as', as);
-      location.href = travel(pageUrl(j.start));
-    }));
-
-    if (C.shared) return;
+    let drawn = false;
+    const enter = (wanted) => {
+      const known = tabs.some((t) => t.id === `tab-${wanted}`);
+      if (!drawn || (known && wanted !== root.dataset.view)) show(known ? wanted : root.dataset.view ?? liked.get('view'));
+      else fit();
+      drawn = true;
+    };
+    const become = () => { showAs(); again(); };
+    if (C.shared) return { enter, become };
     const closing = $('#closing');
-    closing.value = store.get('closing') ?? '';
+    closing.value = recall('closing') ?? '';
     closing.addEventListener('input', () => store.set('closing', closing.value));
     const handBack = async (approved) => {
       try {
         if ($('#prefer')?.checked) await post({ type: 'prefer', map: C.map });
         await post({ type: 'hand-back', map: C.map, approved, text: closing.value.trim() });
-      } catch { alert('Not sent: Unmaze is not running.'); return; }
+      } catch { alert(say.notSaved); return; }
       store.set('closing', null);
-      waitForNext(approved ? 'Approved' : 'Handed back');
+      waitForNext(approved ? say.isApproved : say.isBack);
     };
     $('#hand-back').addEventListener('click', () => handBack(false));
     $('#approve').addEventListener('click', () => handBack(true));
+    return { enter, become };
   }
 
   async function waitForNext(title) {
     const over = document.createElement('div');
     over.className = 'unmaze-over';
     over.setAttribute('role', 'status');
-    over.innerHTML = '<div><h1></h1><p>Return to your agent. This page reloads when there is something new to walk.</p></div>';
+    over.innerHTML = '<div><h1></h1><p></p></div>';
     $('h1', over).textContent = title;
+    $('p', over).textContent = say.toAgent;
     document.body.append(over);
     let stopped = false; // the old server may answer for a moment longer
     setInterval(async () => {
@@ -718,6 +778,6 @@
     }, 1500);
   }
 
-  if (C.page) onPage();
-  else if (C.map) onOverview();
+  if (C.compare) onOverview();
+  else if (C.map) onDashboard();
 })();

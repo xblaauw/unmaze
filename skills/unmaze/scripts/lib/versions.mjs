@@ -227,9 +227,9 @@ export const notKept = (dir, base = baseOf(dir)) => !base || contentOf(base.dir)
 
 /**
  * Writes one version in the folder of an app: with its own number, or the next free one when that is taken. It is never changed after that.
- * It is a shared zip of the kind "work", unpacked. `about` is what its unmaze.json says of it.
+ * It is a shared zip of the kind "work", unpacked. `about` is what its unmaze.json says of it. `images` are pictures that came along: they are not content, and can also be made later.
  */
-export function placeVersion(app, sources, about, aside = false) {
+export function placeVersion(app, sources, about, aside = false, images = []) {
   const taken = readdirSync(app).filter((f) => KEPT.test(f)).map(numberOf);
   const n = about.number && !taken.includes(about.number) ? about.number : Math.max(0, ...taken) + 1;
   const from = aside ? `-${about.author ? `from-${safeName(about.author, 'elsewhere').slice(0, 20)}` : 'received'}` : '';
@@ -237,7 +237,7 @@ export function placeVersion(app, sources, about, aside = false) {
   writeFolder(sources, work);
   // unmaze.json comes last: without it, the folder does not count.
   const { files } = pack(work, `${id}.zip`, { author: about.author ?? '', about: { ...about, number: n } });
-  writeFolder(files.filter(([f]) => !f.startsWith('unmaze')), dir);
+  writeFolder([...files.filter(([f]) => !f.startsWith('unmaze')), ...images], dir);
   writeFolder(files.filter(([f]) => f === 'unmaze.json'), dir);
   return versionsOf(join(app, 'now')).find((v) => v.id === id);
 }
