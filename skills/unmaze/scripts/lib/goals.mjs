@@ -126,7 +126,7 @@ export function goalFindings(map, brief, goals) {
       return same.length > 1 && same.length >= own.length / 2 && same.some((w) => !named.has(w));
     });
     if (given.length) add('warn', 'gives-away', `The situation of ${goal.id} uses the text of a link: ${given.map((l) => `"${l}"`).join(', ')}. Say it as someone would who has never seen the app`, []);
-    if (!isFormal(goal)) { add('info', 'no-finish', `${goal.id} "${goal.text}" does not say when it is reached (data-done or data-needs), so only its journeys count`, []); continue; }
+    if (!isFormal(goal)) { add('info', 'no-finish', `${goal.id} "${goal.text}" does not say when it is reached (data-done or data-needs), so only its journeys count: when is somebody done?`, []); continue; }
     if (goal.done.length && !goal.done.some((d) => does.has(d))) { add('error', 'goal-undoable', `Nothing in the map does what ${goal.id} "${goal.text}" needs: no action has data-does="${goal.done.join('" or "')}"`, []); continue; }
     for (const n of goal.needs) if (!shows.has(n)) add('error', 'never-shown', `${goal.id} "${goal.text}" needs "${n}", but no page shows it`, []);
     const starts = [...new Set(map.journeys.filter((j) => j.goal === goal.id && j.steps.length).map((j) => j.steps[0]))];

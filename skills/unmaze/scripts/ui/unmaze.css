@@ -173,6 +173,8 @@ th, td { text-align: left; vertical-align: top; padding: 5px 16px 5px 0; border-
 thead th { font-weight: 600; }
 .goals, .findings { list-style: none; padding: 0; }
 .goals > li { padding: 10px 0; border-bottom: 1px solid var(--faint); }
+.fold h3 { margin: 12px 0 4px; font-size: 15px; }
+.findings > li { margin: 6px 0; }
 .fold { padding: 6px 0; border-bottom: 1px solid var(--faint); }
 #unmaze-pending { padding: 10px 12px; border: 1px solid CanvasText; }
 a[data-when]::after { content: " (only when " attr(data-when) ")"; }
