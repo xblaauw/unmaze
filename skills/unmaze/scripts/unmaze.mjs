@@ -74,7 +74,8 @@ const HELP = `unmaze: agree on the flow of an app before building it
   --port <n>      First port to try, for walk (default: 4747). For upgrade and open: where to look
                   for a running walk
   --at <address>  For walk: the address the user opens it at, when that is not localhost, such as a preview
-                  or a forwarded port. Only that one is let in besides localhost
+                  or a forwarded port. Only that one is let in besides localhost,
+                  and no browser is opened here
   --no-open       Do not open the browser, for walk, images and share. Any browser can then open the
                   address that is printed
 
@@ -148,6 +149,13 @@ function chooseTwo() {
   if (!second) fail(`name two maps: unmaze ${command} <before> <after>`);
   const unmaze = load();
   return { unmaze, before: choose(unmaze, target)[0], after: choose(unmaze, second)[0] };
+}
+
+/** Why no browser of the user can be here, or null. In the cloud and over SSH there is no screen. BROWSER is set where an editor passes addresses on, and Windows opens them for WSL. */
+function noScreen({ UNMAZE_BROWSER: own, BROWSER, DISPLAY, WAYLAND_DISPLAY, SSH_CONNECTION, WSL_DISTRO_NAME } = process.env, system = process.platform) {
+  if (own) return own === 'none' ? 'UNMAZE_BROWSER says that there is none' : null;
+  if (BROWSER || DISPLAY || WAYLAND_DISPLAY || WSL_DISTRO_NAME) return null;
+  return SSH_CONNECTION ? 'this is a connection over SSH' : ['darwin', 'win32'].includes(system) ? null : 'this computer has no screen';
 }
 
 /** Opens an address. `failed` hears it when nothing here can. */
@@ -456,18 +464,27 @@ From now on, keep a version after every decision: unmaze keep "<the decision>"`)
 
   async walk() {
     if (!load().maps.length) fail('there are no maps to walk yet');
+    const hidden = !noOpen && !at && noScreen();
+    if (hidden) fail(`there is no browser here: ${hidden}. Nobody could open the walk, so it was not started. Do one of these:
+  the user can reach this computer at another address, such as a preview: walk --at <that address>
+  localhost of this computer is passed on to the user, or they open it here themselves: walk --no-open
+  neither: say so, let them look at open-me.html from a zip that share makes, and ask for their notes in the chat`);
     const finish = (file) => {
       writeFileSync(join(dirname(file), 'report.md'), `${describe(file, true)}\n`);
       console.log(`\n${describe(file, false)}`);
       process.exit(0);
     };
-    const s = await startServer(dir, { port, at, onHandBack: finish }).catch((err) => fail(err.message));
+    const s = await startServer(dir, {
+      port, at, onHandBack: finish,
+      onOpen: () => console.log('The page is open in a browser.'),
+      onQuiet: () => console.log('NOBODY HAS OPENED THE PAGE YET, after 3 minutes. It is still there. Ask the user whether it opens for them, and what they see.'),
+    }).catch((err) => fail(err.message));
     console.log(`Unmaze is at ${s.url}${at ? `\nThe user opens it at ${at}` : ''}\nWaiting for the user to hand back.`);
     for (const signal of ['SIGINT', 'SIGTERM']) {
       process.on(signal, () => (s.hasEvents() ? finish(s.file) : process.exit(0)));
     }
-    if (noOpen) return;
-    browse(s.url);
+    if (noOpen || at) return;
+    browse(s.url, (why) => console.log(`${why[0].toUpperCase()}${why.slice(1)}. Give the user the address, and ask whether it opens for them.`));
   },
 };
 
