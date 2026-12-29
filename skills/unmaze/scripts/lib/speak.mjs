@@ -97,6 +97,7 @@ const ROWS = {
   link: ['link', 'link', 'Link', 'lien', 'enlace'],
   nothingHere: ['Nothing leads here', 'Hier komt niets op uit', 'Nichts führt hierher', 'Rien ne mène ici', 'Nada lleva aquí'],
   canDo: ['Capabilities', 'Wat je hier kunt', 'Was man hier kann', 'Ce qu’on peut faire ici', 'Qué se puede hacer aquí'],
+  madeUp: ['What is in the tables, lists and graphs is made up.', 'Wat er in de tabellen, lijsten en grafieken staat is verzonnen.', 'Was in den Tabellen, Listen und Grafiken steht, ist erfunden.', 'Le contenu des tableaux, des listes et des graphiques est inventé.', 'Lo que hay en las tablas, listas y gráficos es inventado.'],
   noteOn: ['Note on this page', 'Notitie bij deze pagina', 'Notiz zu dieser Seite', 'Note sur cette page', 'Nota sobre esta página'],
   addNote: ['Add note', 'Notitie toevoegen', 'Notiz hinzufügen', 'Ajouter la note', 'Añadir nota'],
   missing: ['I expected this here', 'Dit had ik hier verwacht', 'Das hätte ich hier erwartet', 'Je m’attendais à voir ceci ici', 'Esperaba esto aquí'],
@@ -202,14 +203,18 @@ const ROWS = {
   connected: ['Your agent is connected', 'Je agent is verbonden', 'Dein Agent ist verbunden', 'Votre agent est connecté', 'Tu agente está conectado'],
   lost: ['No connection with your agent. What you do now is not saved. Ask your agent to start the walk again.', 'Geen verbinding met je agent. Wat je nu doet wordt niet bewaard. Vraag je agent om de wandeling opnieuw te starten.', 'Keine Verbindung zu deinem Agent. Was du jetzt tust, wird nicht gespeichert. Bitte deinen Agent, den Durchgang neu zu starten.', 'Pas de connexion avec votre agent. Ce que vous faites maintenant n’est pas enregistré. Demandez à votre agent de relancer le parcours.', 'Sin conexión con tu agente. Lo que hagas ahora no se guarda. Pide a tu agente que inicie de nuevo el recorrido.'],
   endSession: ['End session', 'Sessie beëindigen', 'Sitzung beenden', 'Terminer la session', 'Terminar la sesión'],
-  endSure: ['Your agent gets what is kept. Nothing is approved, and no changes are asked for. End the session?', 'Je agent krijgt wat er bewaard is. Er wordt niets goedgekeurd en er worden geen veranderingen gevraagd. Sessie beëindigen?', 'Dein Agent bekommt, was gespeichert ist. Nichts wird freigegeben, und es werden keine Änderungen verlangt. Sitzung beenden?', 'Votre agent reçoit ce qui est gardé. Rien n’est approuvé et aucune modification n’est demandée. Terminer la session ?', 'Tu agente recibe lo que se ha guardado. No se aprueba nada ni se piden cambios. ¿Terminar la sesión?'],
+  whyEnd: ['Why do you end the session?', 'Waarom beëindig je de sessie?', 'Warum beendest du die Sitzung?', 'Pourquoi terminez-vous la session ?', '¿Por qué terminas la sesión?'],
+  endNote: ['Anything to add? You can leave this empty.', 'Wil je nog iets kwijt? Dit mag leeg blijven.', 'Möchtest du noch etwas sagen? Das kann leer bleiben.', 'Quelque chose à ajouter ? Vous pouvez laisser ce champ vide.', '¿Algo que añadir? Puedes dejarlo vacío.'],
+  justStop: ['Only stop for now', 'Alleen stoppen voor nu', 'Nur für jetzt aufhören', 'Juste arrêter pour l’instant', 'Solo parar por ahora'],
+  stopHint: ['Your agent reads what is kept, and asks what you want next. Nothing is approved.', 'Je agent leest wat er bewaard is en vraagt wat je hierna wilt. Er wordt niets goedgekeurd.', 'Dein Agent liest, was gespeichert ist, und fragt, was du als Nächstes willst. Nichts wird freigegeben.', 'Votre agent lit ce qui est gardé et demande ce que vous voulez ensuite. Rien n’est approuvé.', 'Tu agente lee lo que se ha guardado y pregunta qué quieres después. No se aprueba nada.'],
+  goOnHere: ['Go on with this session', 'Verder met deze sessie', 'Mit dieser Sitzung weitermachen', 'Continuer cette session', 'Seguir con esta sesión'],
   isEnded: ['Session ended', 'Sessie beëindigd', 'Sitzung beendet', 'Session terminée', 'Sesión terminada'],
   // While the pictures are made.
   making: ['Making the pictures…', 'De plaatjes worden gemaakt…', 'Die Bilder werden gemacht…', 'Création des images…', 'Creando las imágenes…'],
   ready: ['Done. You can close this tab.', 'Klaar. Je kunt dit tabblad sluiten.', 'Fertig. Du kannst diesen Tab schließen.', 'Terminé. Vous pouvez fermer cet onglet.', 'Listo. Puedes cerrar esta pestaña.'],
 };
 /** What the page itself says while somebody uses it. The rest is written into the HTML. */
-const IN_BROWSER = ['connected', 'lost', 'endSure', 'isEnded', 'startHere', 'nextGoal', 'allWalked', 'walked', 'endDone', 'endStuck', 'done', 'stuck', 'goal', 'next', 'stop', 'toPath', 'wasIt', 'tap', 'leaves', 'noPage', 'cannot', 'cannotHere', 'typeFirst', 'saved', 'notSaved', 'isApproved', 'isBack', 'toAgent', 'scrolls', 'and', 'close', 'openPage', 'toFocus', 'leadsHere', 'leadsTo', 'between', 'to', 'back', 'fromHere', 'everyPage', 'byMenu', 'nothing', 'othersGoals', 'making', 'ready', 'copied', 'copyYourself', 'startOverSure', 'nothingYet'];
+const IN_BROWSER = ['connected', 'lost', 'isEnded', 'startHere', 'nextGoal', 'allWalked', 'walked', 'endDone', 'endStuck', 'done', 'stuck', 'goal', 'next', 'stop', 'toPath', 'wasIt', 'tap', 'leaves', 'noPage', 'cannot', 'cannotHere', 'typeFirst', 'saved', 'notSaved', 'isApproved', 'isBack', 'toAgent', 'scrolls', 'and', 'close', 'openPage', 'toFocus', 'leadsHere', 'leadsTo', 'between', 'to', 'back', 'fromHere', 'everyPage', 'byMenu', 'nothing', 'othersGoals', 'making', 'ready', 'copied', 'copyYourself', 'startOverSure', 'nothingYet'];
 
 const SAY = LANGS.map((lang, i) => ({ lang, ...Object.fromEntries(Object.entries(ROWS).map(([k, row]) => [k, row[i]])) }));
 export const LANGUAGES = LANGS;

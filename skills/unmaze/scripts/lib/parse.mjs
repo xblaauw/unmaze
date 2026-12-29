@@ -1,6 +1,7 @@
 // Reads an unmaze folder: brief.html plus maps/<name>/*.html. No dependencies.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { blockOf, blockText } from './blocks.mjs';
 
 const VOID = new Set(['meta', 'link', 'br', 'hr', 'img', 'input', 'area', 'base', 'col', 'embed', 'source', 'track', 'wbr']);
 const DEEP = 500; // no page needs more levels, and what reads the tree must not run out of room
@@ -126,15 +127,18 @@ export function parsePage(id, source) {
   };
   visit(body, false);
   const contains = first(body, (n) => hasClass(n, 'contains'));
+  const lines = contains ? all(contains, byTag('li')) : [], lineText = (n) => text(n) + blockText(blockOf(n.attrs));
+  const blocks = all(body, (n) => n.attrs['data-as'] != null);
   const marked = (name) => all(body, (n) => n.attrs[name]).map((n) => ({ ids: words(n.attrs[name]), users: words(n.attrs['data-users']) }));
   return {
     id,
     title: text(first(body, byTag('h1'))) || text(first(t, byTag('title'))) || id,
     docTitle: text(first(t, byTag('title'))),
     summary: text(first(body, byTag('p'))),
-    plain: plain(body).replace(/\s+/g, ' ').trim(),
-    contains: contains ? all(contains, byTag('li')).map(text) : [],
-    lines: contains ? all(contains, byTag('li')).map((n) => ({ text: text(n), users: words(n.attrs['data-users']) })) : [],
+    plain: [plain(body), ...blocks.map((n) => n.attrs['data-has'])].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(),
+    contains: lines.map(lineText),
+    lines: lines.map((n) => ({ text: lineText(n), users: words(n.attrs['data-users']) })),
+    blocks: blocks.map((n) => ({ ...(blockOf(n.attrs) ?? { as: '', has: [], known: false }), text: text(n), placed: lines.includes(n) })),
     shows: marked('data-shows'),
     confirms: marked('data-confirms'),
     area: meta(t, 'area') || null,
