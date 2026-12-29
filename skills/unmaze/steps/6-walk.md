@@ -2,8 +2,8 @@
 
 Run `walk` in the background, so you hear when it ends. It opens the browser. Tell the user, briefly:
 
-- everything is in one screen, in the language of the brief where Unmaze has it: the graphs, the goals, the agreed words and all pages. Click any page to go in, and "Overview" at the top to come back
-- the agreed words are below the goals, and on a page a dotted word shows its meaning: do they still hold? If an icon does not fit its word, they can say so
+- everything is in one screen, in the language of the brief where Unmaze has it: the agreed words, the graphs, the goals and all pages. A colour stands for a group of pages, the same in every graph, and yellow is what is chosen or next. Click any page to go in, and "Overview" at the top to come back
+- the agreed words are at the top, above the graphs, and on a page a dotted word shows its meaning: do they still hold? If an icon does not fit its word, they can say so
 - the row of views draws the same map in six ways, each for its own question: clicks away, what belongs together, groups, one page at a time, goals, words. Clicks comes first; if the lines are too many there, suggest Focus or Groups. "Icons only" makes them compact, once the icons are known
 - after a change, "What changed" goes through it one decision at a time, with a yes, a no or a note on each
 - the names at the top show the map as one user type gets it, starting with the one who comes first

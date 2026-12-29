@@ -1251,7 +1251,7 @@ test('the fixed words are there in every language, with the same blanks', async 
 test('on a page only the way that is shown has a colour', () => {
   const css = readFileSync(join(skill, 'scripts/ui/unmaze.css'), 'utf8'), render = readFileSync(join(skill, 'scripts/lib/render.mjs'), 'utf8');
   const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, does]) => [on.trim(), does]);
-  const coloured = rules.filter(([on, does]) => /\.(page|go|action|here)\b/.test(on) && /var\(--(main|on|who)\b/.test(does)).map(([on]) => on);
+  const coloured = rules.filter(([on, does]) => /\.(page|go|action|here)\b/.test(on) && /var\(--(main|on|mark|tape)\b/.test(does)).map(([on]) => on);
   assert.deepEqual(coloured, ['.here']);
   assert.ok(rules.some(([on, does]) => on === '.page a' && /color: inherit/.test(does)), 'a link on a page does not take the colour of links elsewhere');
   assert.ok(rules.some(([on, does]) => on.startsWith('.page') && on.includes(':focus-visible') && /outline: 2px dashed/.test(does)), 'what has the focus does not look like what the way points at');
@@ -1402,4 +1402,26 @@ test('in the view Goals each person has an icon that can be seen', async () => {
   const unmaze = readUnmaze(dir), goals = dashboard(unmaze, analyseAll(unmaze)).split('id="view-goals"')[1].split('role="tabpanel"')[0];
   assert.match(goals, /<h3><svg [^>]*width="[1-9]\d*"/);
   assert.doesNotMatch(goals, /width="0"/);
+});
+
+test('a group of pages has the same tape in every view, and people have no colour of their own', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze));
+  const tapes = new Map();
+  for (const [tag, page] of html.matchAll(/<a [^>]*class="node(?! row)[^"]*"[^>]*data-page="([^"]+)"[^>]*>/g)) tapes.set(page, (tapes.get(page) ?? new Set()).add(tag.match(/data-tape="(\d+)"/)?.[1]));
+  assert.ok(tapes.size > 1 && [...tapes.values()].some((t) => !t.has(undefined)), 'some pages have tape');
+  for (const [page, t] of tapes) assert.equal(t.size, 1, `${page} has one tape`);
+  for (const [, tape, pages] of html.matchAll(/<g class="box"[^>]*data-tape="(\d+)" data-pages="([^"]+)"/g)) for (const page of pages.split(' ')) if (tapes.has(page)) assert.ok(tapes.get(page).has(tape), `${page} has the tape of its group`);
+  assert.doesNotMatch(html, /who-\d/);
+});
+
+test('the agreed words come before the map that is built from them', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze));
+  const [start, words, map] = ['id="unmaze-start"', '<table class="words">', 'id="views"'].map((x) => html.indexOf(x));
+  assert.ok(start > 0 && start < words && words < map, `${start} ${words} ${map}`);
 });

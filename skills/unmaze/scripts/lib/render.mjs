@@ -42,8 +42,8 @@ function context(unmaze, map, a, site) {
   const who = (users) => { const ids = people.filter((u) => open(users, u.id)).map((u) => u.id); return ids.length < people.length ? ids : null; };
   const names = (ids) => ids.map(nameOf).join(', ');
   const forWhom = (ids) => (ids ? ` data-for="${esc(ids.join(' '))}"` : '');
-  /** People as labels, each in a colour of their own. */
-  const labels = (ids) => ids.map((id) => `<span class="who who-${Math.max(0, people.findIndex((u) => u.id === id)) % 10}">${person(id)}</span>`).join('');
+  /** People as labels. They have an icon and no colour: that is for the groups of pages. */
+  const labels = (ids) => ids.map((id) => `<span class="who">${person(id)}</span>`).join('');
   const link = (p, more = '') => `<a href="${place(p.id)}"${more}>${drawIcon(wordOfPage(p, agreed), { beside: p.title, size: 20 })}<span>${esc(p.title)}</span></a>`;
   return { unmaze, map, a, site, brief, people, say, agreed, open, person, who, names, forWhom, labels, link, several: people.length > 1 };
 }
@@ -205,7 +205,7 @@ export function dashboard(unmaze, results, current, { site = SERVED, since = nul
   const ways = a.journeys.map((j) => waysOf(d, j)), alone = (j) => a.journeys.filter((x) => x.goal === j.goal).length < 2;
   const parts = [...look.groups].sort((g, h) => (g.key === 'other') - (h.key === 'other') || h.pages.some((p) => p.id === 'index.html') - g.pages.some((p) => p.id === 'index.html'));
 
-  const body = `<header class="unmaze-bar"><a class="home" href="#overview">${esc(say.overview)}</a>${several ? `<div class="people" role="group" aria-label="${esc(say.seeAs)}">${[{ id: '', name: say.all }, ...people].map((u, i) => `<button type="button" data-as="${esc(u.id)}" aria-pressed="${!u.id}"${u.id ? ` class="who-${(i - 1) % 10}"` : ''}>${u.id ? person(u.id, 18) : esc(u.name)}</button>`).join('')}</div>` : ''}<button type="button" id="unmaze-told-open" aria-controls="unmaze-told" aria-expanded="false">${esc(say.kept)}</button></header>
+  const body = `<header class="unmaze-bar"><a class="home" href="#overview">${esc(say.overview)}</a>${several ? `<div class="people" role="group" aria-label="${esc(say.seeAs)}">${[{ id: '', name: say.all }, ...people].map((u) => `<button type="button" data-as="${esc(u.id)}" aria-pressed="${!u.id}">${u.id ? person(u.id, 18) : esc(u.name)}</button>`).join('')}</div>` : ''}<button type="button" id="unmaze-told-open" aria-controls="unmaze-told" aria-expanded="false">${esc(say.kept)}</button></header>
 <main><section id="overview">
 <p class="soft">${esc([say.sketch, site.by].filter(Boolean).join(' · '))}</p>
 <h1>${esc(app)}</h1><p class="purpose" dir="auto">${esc(brief?.purpose)}</p>
@@ -214,14 +214,14 @@ ${many ? `<nav class="maps" aria-label="${esc(say.alternatives)}"><span>${esc(sa
 <div id="unmaze-pending" class="card" data-asks="${esc(say.trying)}" hidden><p tabindex="-1"></p><p class="does"><button type="button" data-end="done">${esc(say.yes)}</button> <button type="button" data-end="gave-up">${esc(say.gotStuck)}</button> <button type="button" data-end="looked">${esc(say.onlyLooking)}</button></p></div>
 <div id="unmaze-start" class="card" hidden><p></p><p class="does"><button type="button" class="main">${esc(say.walkIt)}</button> <button type="button" data-goals>${esc(say.seeGoals)}</button></p></div>
 ${since?.groups.length ? `<p><a href="/compare?map=${encodeURIComponent(map.name)}">${esc(fill(say.changed, { x: versionName(since.from) }))}</a></p>` : ''}
+${agreed.length ? `<h2>${esc(say.words)}</h2><p>${esc(say.wordsAbout)}</p>${scroll(wordsTable(d))}` : ''}
 <h2>${esc(say.map)}: ${esc(map.title)}</h2>${map.idea ? `<p>${esc(map.idea)}</p>` : ''}
 ${look.html}
 <h2 id="unmaze-goals" tabindex="-1">${esc(say.goals)}</h2><p>${esc(say.goalsAbout)} ${hint(say, say.walkingGoal, say.walkHint)}</p>
 <ul class="goals cards">${a.journeys.map((j) => journeyItem(d, j, ways[j.index], alone(j))).join('') || `<li>${esc(say.noJourney)}</li>`}</ul><p id="more-goals" hidden><span></span> <button type="button" data-as="">${esc(say.all)}</button></p>
 ${undrawn.length ? `<h3>${esc(say.undrawn)}</h3><ul>${undrawn.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
 ${people.length ? `<h2>${esc(say.whom)}</h2><div class="cards">${people.map((u) => `<div class="card"><p class="labels">${d.labels([u.id])}</p><p>${esc(u.about)}</p></div>`).join('')}</div>` : ''}
-${agreed.length ? `<h2>${esc(say.words)}</h2><p>${esc(say.wordsAbout)}</p>${scroll(wordsTable(d))}` : ''}
-<h2>${esc(say.allPages)}</h2><div class="parts-list">${parts.map((g) => `<details><summary>${drawIcon(g.word, { beside: g.name, size: 20 })}${esc(g.name)} <small>${fill(say.pages, { n: g.pages.length })}</small></summary>${g.pages.map(({ p }) => d.link(p, ` class="go"${d.forWhom(d.who(p.users))}`)).join('')}</details>`).join('')}</div>
+<h2>${esc(say.allPages)}</h2><div class="parts-list">${parts.map((g) => `<details${g.tape ?? ''}><summary>${drawIcon(g.word, { beside: g.name, size: 20 })}${esc(g.name)} <small>${fill(say.pages, { n: g.pages.length })}</small></summary>${g.pages.map(({ p }) => d.link(p, ` class="go"${d.forWhom(d.who(p.users))}`)).join('')}</details>`).join('')}</div>
 <h2>${esc(say.details)}</h2><p>${esc(say.detailsAbout)}</p>
 ${many ? fold(esc(say.compared), scroll(compareTable(d, results))) : ''}
 ${people.length ? fold(esc(say.users), scroll(usersTable(d))) : ''}
