@@ -177,6 +177,10 @@ const forTelling = (brief, map) => ({
   }],
 });
 
+/** At the right of the bar, on every screen that an agent listens to: whether it still does, and the way to stop. A shared file has no agent. */
+const session = (say, site) => (site.shared ? '' : `<span id="unmaze-line" role="img" aria-label="${esc(say.connected)}" title="${esc(say.connected)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/><path class="cut" d="M3 3l18 18"/></svg></span><button type="button" id="unmaze-end">${esc(say.endSession)}</button>`);
+const lost = (site) => (site.shared ? '' : '<p id="unmaze-lost" role="status"></p>');
+
 /** What is kept at the bottom of the screen: a goal that somebody walks alone, the way that is shown, and what just happened. */
 const docks = ({ say, site }) => `<form id="unmaze-note" class="card" hidden><label for="unmaze-text">${esc(say.noteOn)}</label> ${hint(say, say.notes, say.notesHint)}<input id="unmaze-text" autocomplete="off"><p class="does"><button name="kind" value="note">${esc(say.addNote)}</button> <button name="kind" value="missing">${esc(say.missing)}</button></p></form></main>
 <aside id="unmaze-told" aria-labelledby="unmaze-told-name" hidden><div class="told-top"><h2 id="unmaze-told-name">${esc(say.told)}</h2><button type="button" class="shut-it" aria-label="${esc(say.close)}">×</button></div>
@@ -205,7 +209,7 @@ export function dashboard(unmaze, results, current, { site = SERVED, since = nul
   const ways = a.journeys.map((j) => waysOf(d, j)), alone = (j) => a.journeys.filter((x) => x.goal === j.goal).length < 2;
   const parts = [...look.groups].sort((g, h) => (g.key === 'other') - (h.key === 'other') || h.pages.some((p) => p.id === 'index.html') - g.pages.some((p) => p.id === 'index.html'));
 
-  const body = `<header class="unmaze-bar"><a class="home" href="#overview">${esc(say.overview)}</a>${several ? `<div class="people" role="group" aria-label="${esc(say.seeAs)}">${[{ id: '', name: say.all }, ...people].map((u) => `<button type="button" data-as="${esc(u.id)}" aria-pressed="${!u.id}">${u.id ? person(u.id, 18) : esc(u.name)}</button>`).join('')}</div>` : ''}<button type="button" id="unmaze-told-open" aria-controls="unmaze-told" aria-expanded="false">${esc(say.kept)}</button></header>
+  const body = `<header class="unmaze-bar"><a class="home" href="#overview">${esc(say.overview)}</a>${several ? `<div class="people" role="group" aria-label="${esc(say.seeAs)}">${[{ id: '', name: say.all }, ...people].map((u) => `<button type="button" data-as="${esc(u.id)}" aria-pressed="${!u.id}">${u.id ? person(u.id, 18) : esc(u.name)}</button>`).join('')}</div>` : ''}<div class="session"><button type="button" id="unmaze-told-open" aria-controls="unmaze-told" aria-expanded="false">${esc(say.kept)}</button>${session(say, site)}</div>${lost(site)}</header>
 <main><section id="overview">
 <p class="soft">${esc([say.sketch, site.by].filter(Boolean).join(' · '))}</p>
 <h1>${esc(app)}</h1><p class="purpose" dir="auto">${esc(brief?.purpose)}</p>
@@ -293,7 +297,7 @@ ${text(all.filter((x) => !along(x)))}${folded.length ? `<details><summary>And ${
   const choose = (which, list) => `<select id="${which}" aria-label="${which === 'from' ? 'From version' : 'To version'}">${list.map((x) => `<option value="${esc(x.id)}"${x === v[which] ? ' selected' : ''}>${esc([versionName(x), byWhom(x)].filter(Boolean).join(', '))}</option>`).join('')}</select>`;
   const [first, last] = [v.all.indexOf(v.from), v.all.indexOf(v.to)];
   const where = (list, key) => Object.fromEntries(list.filter((x) => x.in).map((x) => [key(x), x.in]));
-  const body = `<header class="unmaze-bar"><a href="${esc(site.map(name))}">← Overview</a> <strong>What changed</strong> <span class="range">from ${choose('from', v.all.slice(0, last))} to ${choose('to', v.all.slice(first + 1))}</span></header>
+  const body = `<header class="unmaze-bar"><a href="${esc(site.map(name))}">← Overview</a> <strong>What changed</strong> <span class="range">from ${choose('from', v.all.slice(0, last))} to ${choose('to', v.all.slice(first + 1))}</span><div class="session">${session(say, site)}</div>${lost(site)}</header>
 <main><section class="changes" aria-label="What changed">
 ${v.groups.length ? '<p class="steps"><button type="button" data-go="-1">← Previous</button> <button type="button" data-go="1">Next →</button> <span></span></p>' : '<p>Nothing changed between these two.</p>'}
 ${lists.map((l) => `${l.heading ? `<h2>${esc(l.heading)}</h2>` : ''}<ol>${l.items.join('')}</ol>`).join('')}

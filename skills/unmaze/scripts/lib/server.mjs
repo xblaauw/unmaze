@@ -12,7 +12,7 @@ import { report, readEvents, timeline } from './report.mjs';
 import { aboutWork, between, markWalk } from './versions.mjs';
 
 const MAX_BODY = 64 * 1024;
-const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look', 'judge']);
+const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'end-session', 'overview', 'look', 'judge']);
 const FIELDS = ['map', 'page', 'from', 'to', 'via', 'kind', 'text', 'walk', 'goal', 'journey', 'outcome', 'approved', 'back', 'as', 'tab', 'what', 'change', 'verdict', 'version'];
 
 export function startServer(dir, { port = 4747, tries = 20, onHandBack, onOpen, onQuiet, quiet = 3 * 60_000, at: seenAt = null } = {}) {
@@ -63,7 +63,7 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack, onOpen, 
           for (const f of FIELDS) if (['string', 'number', 'boolean'].includes(typeof e[f])) event[f] = e[f];
           try { record(event); } catch (err) { return send(500, err.message, 'text/plain'); }
           isOpen();
-          if (event.type === 'hand-back') res.on('finish', () => setTimeout(() => onHandBack?.(file), 100));
+          if (event.type === 'hand-back' || event.type === 'end-session') res.on('finish', () => setTimeout(() => onHandBack?.(file), 100));
           return send(200, '{"ok":true}', 'application/json');
         });
         return;

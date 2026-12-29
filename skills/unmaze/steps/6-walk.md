@@ -11,7 +11,8 @@ Run `walk` in the background, so you hear when it ends. It opens the browser. Te
 - "Walk it" gives them a goal without showing the intended path. "Show me the way" is something else: it marks the button they need on each page, and does not count as a walk. Suggest "Walk it" first, since somebody who has seen the way can no longer show whether it can be found
 - they can leave a note on any page, or say what they expected to find there
 - "Kept" at the top opens what you get to read, while it happens. During a walk it holds only the steps of that walk, and pages do not show what leads to them, so that nothing gives the way away. They can copy it for somebody else, with the version in it
-- at the end, hand back for changes or approve a map
+- at the top right a plug shows whether they are still connected. When it is cut through, `walk` has stopped and nothing is saved: start it again
+- at the end, hand back for changes or approve a map. "End session" at the top stops at any moment, without either
 
 **Can the user open it?** The address works on the computer where you run. In another app, on a phone or in the cloud, localhost is not theirs. Then it is up to you to bring the page to them, with what your surroundings offer: a preview, a forwarded port, a browser that is built in. Start it with the address that they will open: `walk --at https://<that address>`. Without `--at` everything but localhost is refused. Where there is no browser at all `walk` does not start, and says what you can do.
 
@@ -21,4 +22,4 @@ Run `walk` in the background, so you hear when it ends. It opens the browser. Te
 
 Then wait. Do not change the maps while they are walking. Everything they do is saved in `walks/`, together with the version they saw, so you can change the maps freely afterwards.
 
-If the command ends without a hand-back, nothing is approved. If they answer in chat instead, that counts just as much.
+If the command ends without a hand-back, nothing is approved. When the report says that the user ended the session, ask what they want next, and do not start another walk by yourself. If they answer in chat instead, that counts just as much.
