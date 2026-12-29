@@ -26,12 +26,12 @@ Never make a test weaker to get it to pass. A change in what the tool does comes
 ## What has to stay true
 
 - **No dependencies.** Only what Node.js 18 has built in, on Linux and Windows. No `package.json`, no build step.
-- **No network.** Everything stays on the computer of the user. Servers listen on 127.0.0.1 only.
+- **No network.** Everything stays on the computer of the user. Servers listen on 127.0.0.1 only. `walk` lets in one other address, and only when `--at` names it.
 - **Work of the user is never lost.** A kept version does not change. Opening a zip or upgrading a folder does not write over what is there. Zips and folders of older versions keep working.
 - **A map or a zip can come from a stranger.** Pages go through `clean()` in `lib/safe.mjs`, the Content Security Policy stays, and `lib/zip.mjs` refuses everything unusual. The tests with hostile input guard this.
 - **One source for the dashboard.** What `walk` serves and what `share` writes is the same document, and the pictures are drawn from it.
 - **A walk is a test without help.** Being shown the way is not a walk, and is not recorded as one.
-- **Sharing says what goes along.** `result` holds no idea, log, walks or conversations. `work` holds no walks or conversations. `author.txt` never goes along.
+- **Sharing says what goes along.** `result` holds the brief and the maps, and no idea, log, walks or conversations. `work` holds no walks or conversations. `author.txt` never goes along.
 - **A browser is optional.** Without one, everything but the pictures works, and the tool says that they are missing.
 
 ## Words

@@ -11,6 +11,11 @@ Run `walk` in the background, so you hear when it ends. It opens the browser. Te
 - they can leave a note on any page, or say what they expected to find there
 - at the end, hand back for changes or approve a map
 
+**Can the user open it?** The address works on the computer where you run. In another app, on a phone or in the cloud, localhost is not theirs. Then it is up to you to bring the page to them, with what your surroundings offer: a preview, a forwarded port, a browser that is built in. Start it with the address that they will open: `walk --no-open --at https://<that address>`. Without `--at` everything but localhost is refused. Check that the page opens there and that a note arrives, before you say that it is ready.
+
+- Use only a way that is private to the user. If others could open the address, or it goes through a service that the user does not use yet, ask first: the map can be confidential.
+- Is there no such way? Say so. Let them look at `open-me.html` from a zip that `share` makes, and ask for their notes in the chat, page by page: that file has no box for notes and saves nothing.
+
 Then wait. Do not change the maps while they are walking. Everything they do is saved in `walks/`, together with the version they saw, so you can change the maps freely afterwards.
 
 If the command ends without a hand-back, nothing is approved. If they answer in chat instead, that counts just as much.
