@@ -63,18 +63,18 @@ details[open] > summary::before { content: "−"; }
 .path a { font-weight: 600; }
 .path small { display: block; }
 
-/* One page of the map: what it links to are cards, and what does something is a button. */
+/* One page of the map: what it links to are cards, and what does something is a button. No colour here pulls towards one of them: it is kept for the way that is shown. */
 .page { max-width: 640px; margin-inline: auto; font-size: 17px; }
 .page > h1 { display: flex; align-items: center; gap: 10px; }
-.page > h1 .icon { margin: 0; color: var(--main); }
+.page > h1 .icon { margin: 0; }
+.page a { color: inherit; }
+.page :is(a, button):focus-visible:not(.here) { outline: 2px dashed var(--ink); }
 .page ul { margin: 0 0 12px; padding: 0; list-style: none; }
 .go, .action { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 8px; padding: 9px 14px; border: 1px solid var(--faint); border-radius: 12px; background: var(--card); color: var(--ink); text-align: start; text-decoration: none; font-weight: 600; }
-.go::after { content: "›"; margin-inline-start: auto; padding-inline-start: 8px; color: var(--main); font-size: 22px; line-height: 1; }
-.go .icon { margin: 0; color: var(--main); }
-.go:hover { border-color: var(--main); }
-.action { background: var(--main); border-color: var(--main); color: var(--on); }
-.action .icon { margin: 0; }
-.action small, .action .for { color: inherit; }
+.go::after { content: "›"; margin-inline-start: auto; padding-inline-start: 8px; color: var(--soft); font-size: 22px; line-height: 1; }
+.go .icon, .action .icon { margin: 0; }
+.action { border-color: var(--line); }
+.go:hover, .action:hover { border-color: var(--ink); }
 .contains > li { padding: 10px 0; border-bottom: 1px solid var(--faint); }
 .contains > li:last-child { border: 0; }
 .global { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--faint); }
