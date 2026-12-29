@@ -16,6 +16,7 @@ import { startQuiz, answerQuiz } from './lib/quiz.mjs';
 import { weakText, weakSpots, versus, versusText } from './lib/improve.mjs';
 import { findIcons } from './lib/icons.mjs';
 import { gaps, gapsText } from './lib/gaps.mjs';
+import { prove, proveText } from './lib/prove.mjs';
 import { nextStep } from './lib/next.mjs';
 import { startServer, walkRunning } from './lib/server.mjs';
 import { DISCLAIMER, KINDS, aboutOf, byLine, pack, shareName, versionToShare } from './lib/share.mjs';
@@ -33,6 +34,8 @@ const HELP = `unmaze: agree on the flow of an app before building it
                            in it as the first one. Deletes nothing
   unmaze icons <words>     Find icons for things and people. In English; each word is searched by itself
   unmaze gaps [map]        Lay people, things and what happens over each other, and ask about what is empty
+  unmaze prove [map]       Try every order in which things can happen, and tell the shortest story of each
+                           that goes wrong: what gets stuck, and which button does what cannot be
   unmaze check [map]       Compare what each map allows with what it intends
   unmaze compare <a> <b>   Show what changing map a into b does to each user type
   unmaze changes <a> <b>   List what to change in the real app to get from map a to b
@@ -70,7 +73,7 @@ const HELP = `unmaze: agree on the flow of an app before building it
 
   --dir <path>    The unmaze folder (default: ./unmaze)
   --app <name>    Which app in it. Only needed when there are several
-  --json          Machine-readable output, for check, compare, changes and graph
+  --json          Machine-readable output, for check, prove, compare, changes and graph
   --port <n>      First port to try, for walk (default: 4747). For upgrade and open: where to look
                   for a running walk
   --at <address>  For walk: the address the user opens it at, when that is not localhost, such as a preview
@@ -272,6 +275,14 @@ From now on, keep a version after every decision: unmaze keep "<the decision>"`)
     const map = target ? choose(unmaze)[0] : null;
     const result = gaps(unmaze.brief, map);
     console.log(asJson ? JSON.stringify(result, null, 2) : gapsText(result, map));
+  },
+
+  prove() {
+    const unmaze = load();
+    if (!unmaze.brief) fail('there is no brief yet');
+    const result = prove(unmaze.brief, target ? choose(unmaze)[0] : null);
+    console.log(asJson ? JSON.stringify(result, null, 2) : proveText(result));
+    process.exitCode = result.tooLarge.length || result.findings.some((f) => f.group === 'fix') ? 1 : 0;
   },
 
   changes() {

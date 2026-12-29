@@ -15,7 +15,7 @@ Plain HTML that opens in any browser without the tool. No styles, scripts, forms
 | `<ul id="capabilities">` | `<li id="C1" data-for="R1 R2">`, with the requirements it serves. Add `data-users` when only some user types use it |
 | `<ul id="goals">` | `<li id="G1" data-users="owner partner" data-for="R1">`, in the user's words. List every user type that shares the goal. Add `data-start`, `data-done` and `data-needs`, so that it can be checked: see [5-improve.md](../steps/5-improve.md) |
 | `<dl id="words">` | `<dt data-not="bill, receipt" data-icon="file-invoice">Invoice</dt><dd>What it means</dd>`. The meaning is shown wherever the word is used. The check finds titles, labels and text that use a `data-not` word. It knows a word only as a word of its own: "Toolbar" does not say "Tool". If the word for several is irregular, or your language writes words together, add those forms: `data-many="people"`. For a thing with pages of its own, add an id and what it belongs to: `<dt id="invoice" data-of="customer">`. "Belongs to" too vague? Name it, in the same order as `data-of`: `data-of="customer job" data-of-as="sent to, bills"`. When a thing is also a user type, the id is taken: write `<dt data-thing="customer">` instead, and give it its icon in one of the two places |
-| `<ol data-life="loan">` | What happens to a thing: `<li id="returned" data-by="volunteer">Returned</li>` for each state, with who brings it about: user ids, `outside` or `time`. Goals and actions use these ids in `data-done` and `data-does` |
+| `<ol data-life="loan">` | What happens to a thing: `<li id="returned" data-by="volunteer">Returned</li>` for each state, with who brings it about: user ids, `outside` or `time`. Goals and actions use these ids in `data-done` and `data-does`. Add `data-from` and `data-end` for the order: see [below](#the-order-of-a-life) |
 | `<ul id="parked">` | Ideas for pages, features and looks that came up early, kept until their turn |
 | `<ul id="fixed">` | Fixed points: the parts of the structure that new features fit into |
 | `<ul id="later">` | What is likely to change: user types, features, scale |
@@ -27,6 +27,23 @@ A user type can be a kind of another: `<dt id="partner" data-is="owner">`. A par
 While interviewing, keep `<meta name="unmaze:settled" content="why people things life jobs">` in the head, with only the steps the user has agreed to. Add `brief` when they agree to the whole.
 
 Once a map is approved, add `<meta name="unmaze:accepted" content="map-name">` to the head.
+
+### The order of a life
+
+With the order told, `prove` can try everything that can happen:
+
+```html
+<ol data-life="loan">
+  <li id="handed-out" data-by="volunteer">Handed out</li>
+  <li id="overdue" data-by="time" data-from="handed-out">Overdue</li>
+  <li id="returned" data-by="volunteer" data-from="handed-out overdue" data-end>Returned</li>
+</ol>
+```
+
+- `data-from`: the states it can come from, in the same life. The first state always begins a life. Another state that can begin one too says `new`.
+- `data-end`: it may stay like this forever. Without it, a state needs a way on.
+
+A life with neither is not looked at.
 
 ## maps/&lt;name&gt;/&lt;page&gt;.html
 
@@ -119,7 +136,7 @@ On the `<a>`:
 | `data-kind="action"` | Does something, then goes there: Save, Send |
 | `data-kind="back"` | Goes back or cancels |
 | `data-kind="redirect"` | Happens by itself |
-| `data-does="invoice-sent"` | On an action: what has happened once they click it. A goal with the same word in `data-done` is then reached |
+| `data-does="invoice-sent"` | On an action: what has happened once they click it. A goal with the same word in `data-done` is then reached. When one click changes several things, name first what the button is about: `data-does="returned tool-free"` |
 | `data-when="payment fails"` | Only under this condition |
 | `data-users="owner"` | Only these user types see it. Works on any line of a page, not only on links |
 
