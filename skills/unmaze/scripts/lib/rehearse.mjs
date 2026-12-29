@@ -22,17 +22,17 @@ export function findMap(unmaze, { map, version }) {
   return same.find((m) => m.name === map) ?? same[0];
 }
 
-/** One page as one person sees it. `order` says in which order the links are shown. */
-export function pageText(unmaze, map, as, page, order) {
+/** One page as one person sees it. `order` says in which order the links are shown, `where` names the page behind each. */
+export function pageText(unmaze, map, as, page, order, where) {
   const open = access(unmaze.brief);
   const p = map.pages.find((x) => x.id === page);
   const links = pageText.links(unmaze, map, as, page, order);
-  const show = (l) => `  [${links.indexOf(l) + 1}] ${l.label}${l.when ? ` (only when ${l.when})` : ''}`;
+  const show = (l) => `  [${links.indexOf(l) + 1}] ${l.label}${l.when ? ` (only when ${l.when})` : ''}${where ? ` -> ${l.external ? 'leaves the app' : l.to}` : ''}`;
   const menu = links.filter((l) => l.global), rest = links.filter((l) => !l.global);
   const lines = p.lines.filter((l) => !as || open(l.users, as));
   const here = p.links.filter((l) => l.global && l.to === page && (!as || open(l.users, as)));
   return [
-    `=== ${p.title} ===`, p.summary,
+    `=== ${p.title} ===`, p.intros ? p.intros.find((i) => !as || open(i.users, as))?.text ?? '' : p.summary,
     ...(lines.length ? ['', 'On this page:', ...lines.map((l) => `  - ${l.text}`)] : []),
     ...(menu.length || here.length ? ['', 'Menu:', ...here.map((l) => `  ( ) ${l.label} (you are here)`), ...menu.map(show)] : []),
     '', rest.length ? 'You can click:' : 'There is nothing else to click.', ...rest.map(show),
@@ -43,6 +43,17 @@ pageText.links = (unmaze, map, as, page, order) => {
   const all = map.pages.find((x) => x.id === page).links;
   return (order ? order.map((i) => all[i]) : all).filter((l) => !(l.global && l.to === page) && (!as || open(l.users, as)));
 };
+
+/** One page for one person, without a goal and without keeping anything: for whoever judges a page, or lives through days in the map. */
+export function look(unmaze, map, page, as) {
+  const { brief } = unmaze, id = page.endsWith('.html') ? page : `${page}.html`;
+  const person = brief?.users.find((u) => u.id === as);
+  if (!person) throw new Error(`say who looks, with --as <user>. Users: ${brief?.users.map((u) => u.id).join(', ') || 'none'}`);
+  const p = map.pages.find((x) => x.id === id);
+  if (!p) throw new Error(`there is no page "${id}" in "${map.name}"`);
+  if (!access(brief)(p.users, as)) throw new Error(`${person.name} cannot open ${id}`);
+  return pageText(unmaze, map, as, id, null, true);
+}
 
 function screen(unmaze, map, id, as, page) {
   const next = `Next: unmaze step ${id} <number | back | done | stuck> --clear <yes | partly | no> --why "..."`;

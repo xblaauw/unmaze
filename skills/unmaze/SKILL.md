@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later. No packages to install and no internet access needed. Starting subagents is used when the agent can, and is optional.
 metadata:
   author: xblaauw
-  version: "0.11.0"
+  version: "0.12.0"
 ---
 
 # Unmaze
@@ -128,6 +128,7 @@ Run it with Node 18 or later, from the user's project, as `node <skill-dir>/scri
 | `changes <map> [--from <version>] [--to <version>]` | Names every difference, decision by decision, from the version last walked to now. In the browser: "What changed" on the overview |
 | `quiz`, `pick` | Link test: agents who have not seen the map say which link they would take |
 | `rehearse`, `step`, `rehearsals` | Let such agents walk a whole goal, in text |
+| `look <map> [page] --as <user>` | Shows one page as that person sees it. For agents who judge a page, or live some workdays in the map: see [workdays.md](reference/workdays.md) |
 | `improve <map>` | Lists the weakest places first, from all of the above |
 | `versus <a> <b>` | Says whether a changed map is better, goal by goal |
 | `walk` | Opens the maps in the browser, waits, and prints a report when the user hands back |

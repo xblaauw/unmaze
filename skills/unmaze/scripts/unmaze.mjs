@@ -11,7 +11,7 @@ import { changeList, changesText } from './lib/changes.mjs';
 import { appName, appOf, asWalked, authorFile, authorOf, findWork, oneLine, outerOf, outerOfRoot, sameLines } from './lib/place.mjs';
 import { baseOf, between, byWhom, goesOn, keep, notKept, upgrade, versionName, versionText, versionsOf } from './lib/versions.mjs';
 import { report, timeline, readEvents, sessionFiles } from './lib/report.mjs';
-import { startRehearsal, stepRehearsal, rehearsalReport } from './lib/rehearse.mjs';
+import { look, startRehearsal, stepRehearsal, rehearsalReport } from './lib/rehearse.mjs';
 import { startQuiz, answerQuiz } from './lib/quiz.mjs';
 import { weakText, weakSpots, versus, versusText } from './lib/improve.mjs';
 import { findIcons } from './lib/icons.mjs';
@@ -50,6 +50,8 @@ const HELP = `unmaze: agree on the flow of an app before building it
                            Start a link test: one page and one goal at a time, which link?
   unmaze pick <id> <number | none> --clear <yes | partly | no> --why "..."
                            Answer in that link test
+  unmaze look <map> [page] --as <user>
+                           Show one page as that person sees it, and where each link goes. Keeps nothing
   unmaze improve <map>     List the weakest places, from the checks, link tests and rehearsals
   unmaze versus <a> <b>    Say whether changed map b is better than a, goal by goal
   unmaze walk              Open the maps in a browser; prints a report when the user hands back
@@ -120,7 +122,7 @@ const clear = take('--clear', true);
 const port = Number(take('--port', true) ?? 4747);
 if (!Number.isInteger(port) || port < 0 || port > 65535) fail('--port needs a port number');
 // An option looks like --word. A decision can begin with a minus as well: "-5% off".
-const unknown = args.find((x) => /^--?[a-z][\w-]*(=|$)/i.test(x)) ?? args[args[0] === 'icons' ? Infinity : ['compare', 'changes', 'rehearse', 'step', 'quiz', 'pick', 'versus'].includes(args[0]) ? 3 : 2];
+const unknown = args.find((x) => /^--?[a-z][\w-]*(=|$)/i.test(x)) ?? args[args[0] === 'icons' ? Infinity : ['compare', 'changes', 'rehearse', 'step', 'quiz', 'pick', 'look', 'versus'].includes(args[0]) ? 3 : 2];
 if (unknown) fail(`did not expect "${unknown}"`);
 const [command, target, second] = args;
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -340,6 +342,12 @@ From now on, keep a version after every decision: unmaze keep "<the decision>"`)
   pick() {
     if (!second) fail('answer with: unmaze pick <id> <number | none> --clear <yes | partly | no> --why "..."');
     console.log(orFail(() => answerQuiz(load(), target, second, clear, why)));
+  },
+
+  look() {
+    if (!target) fail('name a map: unmaze look <map> [page] --as <user>');
+    const unmaze = load();
+    console.log(orFail(() => look(unmaze, choose(unmaze)[0], second ?? 'index.html', as)));
   },
 
   improve() {

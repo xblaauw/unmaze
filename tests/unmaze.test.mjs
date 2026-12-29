@@ -554,6 +554,26 @@ test('a link test and a rehearsal can be started', () => {
   assert.equal(walk.status, 0, walk.stderr);
 });
 
+test('look shows a page as one person sees it, and keeps nothing', () => {
+  const { dir, map } = library();
+  edit(join(dir, 'brief.html'), ['<dt id="volunteer">Volunteer</dt><dd>Every Saturday.</dd>', '<dt id="volunteer">Volunteer</dt><dd>Every Saturday.</dd><dt id="member">Member</dt><dd>Borrows.</dd>']);
+  edit(join(map, 'loan.html'), ['<li data-shows="who">Who has it</li>', '<li data-shows="who" data-users="volunteer">Who has it</li><li>When it is due</li>'], ['<a href="loan-back.html"', '<a data-users="volunteer" href="loan-back.html"']);
+  edit(join(map, 'index.html'), ['<p>Loans that are out today.</p>', '<p data-users="volunteer">Loans that are out today.</p><p data-users="member">What you borrowed.</p>']);
+  edit(join(map, 'loans.html'), ['<title>Loans</title>', '<title>Loans</title><meta name="unmaze:users" content="volunteer">']);
+  const volunteer = run(dir, 'look', 'desk', 'loan', '--as', 'volunteer');
+  assert.equal(volunteer.status, 0, volunteer.stderr);
+  assert.match(volunteer.stdout, /Who has it[\s\S]*-> loan-back\.html/);
+  const member = run(dir, 'look', 'desk', 'loan.html', '--as', 'member').stdout;
+  assert.match(member, /When it is due/);
+  assert.doesNotMatch(member, /Who has it|loan-back/, 'what is for somebody else is not shown');
+  assert.match(run(dir, 'look', 'desk', '--as', 'volunteer').stdout, /=== Home ===\nLoans that are out today\./, 'it starts on Home');
+  assert.match(run(dir, 'look', 'desk', '--as', 'member').stdout, /=== Home ===\nWhat you borrowed\./, 'each reads the sentence that is for them');
+  assert.match(run(dir, 'look', 'desk', 'loans', '--as', 'member').stderr, /Member cannot open loans\.html/);
+  assert.match(run(dir, 'look', 'desk', 'loan').stderr, /--as <user>. Users: volunteer, member/);
+  assert.match(run(dir, 'look', 'desk', '../../brief', '--as', 'member').stderr, /there is no page/);
+  assert.ok(!existsSync(join(dir, 'rehearsals')), 'nothing is kept');
+});
+
 test('walk serves the map to this computer only', async (t) => {
   const { dir, map } = library();
   edit(join(dir, 'brief.html'), ['<dt id="loan"', '<dt id="loan" data-icon="arrows-exchange"']);

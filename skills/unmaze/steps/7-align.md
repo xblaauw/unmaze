@@ -10,6 +10,7 @@ The report puts the path the user took next to the one you intended. Where they 
 - **Said done on the wrong page.** Read what they had in front of them when they turned off. Usually the right link was there and did not say what it was.
 - **Not tried.** An approval does not cover what nobody walked. Name it, and ask whether they want to walk it or take it as it is.
 - **Long pauses.** `report --trace` shows where they stopped to think. Ask what they were looking for.
+- **People trip over a word.** Then the word is wrong, and not the reader. Choose a better one for everybody and put the old one under `data-not`. Two words for one thing, one for each user type, comes back on the phone between them.
 - **The same remark twice.** It is a rule, not a detail. Apply it everywhere, and write it down as a decision.
 
 **Fix each problem in the layer it comes from.** What people notice on a page often starts lower down. For every remark and every wrong turn, find the lowest layer that is off, going up from the bottom:

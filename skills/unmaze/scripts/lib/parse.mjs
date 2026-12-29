@@ -126,6 +126,9 @@ export function parsePage(id, source) {
     }
   };
   visit(body, false);
+  // A page can say what it is in one sentence for each user type. Those come first, and one for everybody closes them.
+  const paragraphs = all(body, (n) => n.tag === 'p' && !n.attrs['data-confirms']), open = paragraphs.findIndex((n) => !n.attrs['data-users']);
+  const intros = paragraphs.slice(0, open < 0 ? undefined : open + 1).map((n) => ({ text: text(n), users: words(n.attrs['data-users']) }));
   const contains = first(body, (n) => hasClass(n, 'contains'));
   const lines = contains ? all(contains, byTag('li')) : [], lineText = (n) => text(n) + blockText(blockOf(n.attrs));
   const blocks = all(body, (n) => n.attrs['data-as'] != null);
@@ -135,6 +138,7 @@ export function parsePage(id, source) {
     title: text(first(body, byTag('h1'))) || text(first(t, byTag('title'))) || id,
     docTitle: text(first(t, byTag('title'))),
     summary: text(first(body, byTag('p'))),
+    intros: intros.length > 1 ? intros : undefined,
     plain: [plain(body), ...blocks.map((n) => n.attrs['data-has'])].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(),
     contains: lines.map(lineText),
     lines: lines.map((n) => ({ text: lineText(n), users: words(n.attrs['data-users']) })),
