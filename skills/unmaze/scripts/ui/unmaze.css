@@ -50,7 +50,7 @@ textarea, input:not([type]) { display: block; width: 100%; margin: 6px 0 12px; p
 .labels { display: flex; flex-wrap: wrap; gap: 6px; }
 .who { display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 3px; border: 1px solid var(--faint); font-size: 14px; font-weight: 600; }
 
-.unmaze-bar { position: sticky; top: 0; z-index: 4; display: flex; gap: 8px 14px; align-items: center; padding: 8px var(--pad); background: var(--black); color: #fff; }
+.unmaze-bar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px var(--pad); background: var(--black); color: #fff; }
 .unmaze-bar, .dock { --ink: #fff; --paper: var(--black); --main: var(--mark); --on: var(--black); --line: #7d888c; }
 .unmaze-bar button { background: none; border-color: transparent; color: #fff; }
 .home { flex: none; display: flex; align-items: center; min-height: 40px; color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; }
@@ -115,8 +115,15 @@ details[open] > summary::before { content: "−"; }
 .unmaze-over { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; padding: 24px; background: var(--paper); text-align: center; }
 
 /* What is kept, at the side: next to the page where there is room, and over it on a phone. */
-#unmaze-told-open { flex: none; margin-left: auto; min-height: 40px; font-size: 15px; font-weight: 500; }
-.unmaze-bar #unmaze-told-open { border-color: var(--line); }
+/* The line to the agent: whole, or cut through. It says so with its shape too, not only with its colour. */
+.session { flex: none; display: flex; align-items: center; gap: 12px; margin-left: auto; }
+#unmaze-line { display: flex; color: #45c585; }
+#unmaze-line.broken { color: #ff8a73; }
+#unmaze-line:not(.broken) .cut { display: none; }
+#unmaze-lost { flex-basis: 100%; max-width: none; margin: 0; color: #ff8a73; font-size: 15px; font-weight: 600; }
+#unmaze-lost:empty { display: none; }
+#unmaze-told-open, #unmaze-end { flex: none; min-height: 40px; font-size: 15px; font-weight: 500; }
+.unmaze-bar .session button { border-color: var(--line); }
 .unmaze-bar select { color-scheme: dark; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--black); color: #fff; }
 #unmaze-told { position: fixed; inset: 0 0 0 auto; z-index: 6; width: 400px; display: flex; flex-direction: column; padding: 12px 18px; border-left: 1px solid var(--line); background: var(--card); font-size: 14px; }
 #unmaze-told h2 { margin: 0 0 8px; font-size: 17px; }
@@ -289,6 +296,14 @@ marker path { fill: var(--line); }
   button, .people button, .home, .controls label { min-height: 44px; }
   .hint button, button.plain, .tabs button { min-height: 0; }
   .toast { bottom: 150px; }
+  /* The people have a row of their own. */
+  html { scroll-padding-top: 116px; }
+  .people { order: 1; flex-basis: 100%; }
+  #unmaze-lost { order: 2; }
+  .unmaze-bar { gap: 6px 8px; padding-block: 6px; }
+  .home { font-size: 16px; }
+  .session { gap: 8px; }
+  #unmaze-told-open, #unmaze-end { padding: 4px 7px; font-size: 14px; }
   /* The words as a list: a table of four columns does not fit. */
   .words thead { display: none; }
   .words, .words tbody, .words tr, .words th, .words td { display: block; }

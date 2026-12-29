@@ -883,7 +883,37 @@
     return { enter, become };
   }
 
+  /** Whether the agent still listens. It is asked every few seconds, and when something could not be saved. */
+  let ended = false;
+  function onSession() {
+    const line = $('#unmaze-line'), lost = $('#unmaze-lost'), end = $('#unmaze-end');
+    if (!line) return;
+    let on = true;
+    const tell = (now) => {
+      if (now === on || ended) return;
+      on = now;
+      line.classList.toggle('broken', !on);
+      line.title = on ? say.connected : say.lost;
+      line.setAttribute('aria-label', line.title);
+      lost.textContent = on ? '' : say.lost;
+      end.disabled = !on;
+      dispatchEvent(new Event('resize')); // the bar has another height now
+    };
+    const ask = async () => { try { tell((await fetch('/_unmaze/alive', { signal: AbortSignal.timeout(3000) })).ok); } catch { tell(false); } };
+    setInterval(ask, 4000);
+    addEventListener('focus', ask);
+    end.addEventListener('click', async () => {
+      if (!confirm(say.endSure)) return;
+      try { await post({ type: 'end-session', map: C.map, text: $('#closing')?.value.trim() || undefined }); } catch { alert(say.notSaved); ask(); return; }
+      store.set('closing', null);
+      store.set('walk', null);
+      store.set('walked', null);
+      waitForNext(say.isEnded);
+    });
+  }
+
   async function waitForNext(title) {
+    ended = true;
     const over = document.createElement('div');
     over.className = 'unmaze-over';
     over.setAttribute('role', 'status');
@@ -900,6 +930,7 @@
     }, 1500);
   }
 
+  onSession();
   if (C.compare) onOverview();
   else if (C.map) onDashboard();
 })();
