@@ -14,7 +14,9 @@ const MAX_BODY = 64 * 1024;
 const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look', 'judge']);
 const FIELDS = ['map', 'page', 'from', 'to', 'via', 'kind', 'text', 'walk', 'goal', 'journey', 'outcome', 'approved', 'back', 'as', 'tab', 'what', 'change', 'verdict', 'version'];
 
-export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
+export function startServer(dir, { port = 4747, tries = 20, onHandBack, at: seenAt = null } = {}) {
+  // The one other address the user opens it at, when the agent passes it on from here. It is named when the walk starts, so no website can add itself.
+  const other = seenAt && new URL(seenAt);
   const session = new Date().toISOString().replace(/[:.]/g, '-');
   const folder = join(walksIn(dir), session);
   const file = join(folder, 'events.jsonl');
@@ -31,7 +33,7 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
     const send = (status, body, type = 'text/html', more = {}) => {
       res.writeHead(status, {
         'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store',
-        'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', ...more,
+        'x-content-type-options': 'nosniff', ...(!other && { 'x-frame-options': 'DENY' }), ...more,
       });
       res.end(body);
     };
@@ -39,11 +41,11 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack } = {}) {
       const own = server.address().port;
       const hosts = [`localhost:${own}`, `127.0.0.1:${own}`];
       // Other websites must not read the map or post into the journal.
-      if (!hosts.includes(req.headers.host)) return send(403, 'Wrong host', 'text/plain');
+      if (![...hosts, other?.host].includes(req.headers.host ?? '')) return send(403, 'Wrong host', 'text/plain');
       const { pathname, searchParams } = new URL(req.url, `http://${req.headers.host}`);
 
       if (req.method === 'POST' && pathname === '/_unmaze/event') {
-        if (!hosts.some((h) => req.headers.origin === `http://${h}`)) return send(403, 'Wrong origin', 'text/plain');
+        if (![...hosts.map((h) => `http://${h}`), other?.origin].includes(req.headers.origin ?? '')) return send(403, 'Wrong origin', 'text/plain');
         let body = '';
         req.setEncoding('utf8');
         req.on('data', (d) => { if (body.length <= MAX_BODY) body += d; });

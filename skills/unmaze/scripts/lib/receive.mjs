@@ -39,8 +39,9 @@ function readShared(file) {
   // Zipped again, everything may lie one folder deeper.
   const manifest = names.find((f) => /^([^/]+\/)?unmaze\.json$/.test(f)), made = object(files.get(manifest) ?? '');
   const look = names.some((f) => /^([^/]+\/)?files\/unmaze\.js$/.test(f) || (/^([^/]+\/)?open-me\.html$/.test(f) && files.get(f).includes('window.UNMAZE=')));
-  if (look && (!manifest || (made?.skill === 'unmaze' && made.kind === 'result'))) {
-    throw new Error(`this zip is only to look at: unzip it and open ${START} in a browser. To go on with the work, ask who sent it for another kind: unmaze share --kind work, or --kind everything`);
+  // Until 0.6 a result had no brief and maps to go on with.
+  if (look && (!manifest || (made?.skill === 'unmaze' && made.kind === 'result' && !names.some((f) => /^([^/]+\/)?unmaze\/brief\.html$/.test(f))))) {
+    throw new Error(`this zip is only to look at: unzip it and open ${START} in a browser. To go on with the work, ask who sent it to share it again with the newest Unmaze`);
   }
   if (!manifest) throw new Error(foreign);
   if (made?.skill !== 'unmaze' || !Number.isInteger(made.format)) throw new Error(broken);
@@ -155,7 +156,9 @@ function moveOn(dir, base, head, more) {
 /** What else was in now/ of the sender, and is not in now/ here or in the version: a log that went on, notes. It is laid beside the work, once. */
 function addLoose(app, head, now) {
   const has = (dir, [f, content]) => { const at = join(dir, f); return existsSync(at) && (isBinary(f) ? readFileSync(at).equals(content) : sameLines(readFileSync(at, 'utf8')).startsWith(sameLines(content))); };
-  const files = now.filter((x) => !isContent(x[0]) && !has(join(app, 'now'), x) && !head.sources.some(([f, content]) => f === x[0] && content === x[1]));
+  // The version that is here can have come without the idea and the log, so look at what it holds here.
+  const kept = versionsOf(join(app, 'now')).find((v) => v.uid === head.about.id);
+  const files = now.filter((x) => !isContent(x[0]) && !has(join(app, 'now'), x) && !(kept && has(kept.dir, x)));
   if (!files.length) return null;
   let at = join(app, 'received', head.about.id);
   for (let n = 2; existsSync(at) && !files.every((x) => has(at, x)); n++) at = join(app, 'received', `${head.about.id}-${n}`);
