@@ -257,6 +257,13 @@ export function keep(dir, title, author = authorOf(dir)) {
   return v;
 }
 
+/** One line that says which version this is, for a text that leaves the computer. The id finds it back, also under another number. */
+export const aboutLine = ({ number, title, id }, changed = false) => `Version ${String(number).padStart(3, '0')} "${title}"${changed ? ', with changes after it that are not kept yet' : ''}. Its id: ${id}`;
+export function aboutWork(dir) {
+  const base = appOf(dir) ? baseOf(dir) : null;
+  return base && aboutLine({ number: base.n, title: base.title, id: base.uid }, notKept(dir, base));
+}
+
 /** Says in the folder of a walk who walked, and which version. Only work that was not kept yet is copied into it. */
 export function markWalk(dir, folder) {
   const base = appOf(dir) ? baseOf(dir) : null, kept = base && !notKept(dir, base);

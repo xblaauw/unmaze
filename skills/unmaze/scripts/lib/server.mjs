@@ -8,7 +8,8 @@ import { readUnmaze } from './parse.mjs';
 import { analyseAll } from './analyse.mjs';
 import { changed, dashboard, firstMap } from './render.mjs';
 import { appOf, walksIn } from './place.mjs';
-import { between, markWalk } from './versions.mjs';
+import { report, readEvents, timeline } from './report.mjs';
+import { aboutWork, between, markWalk } from './versions.mjs';
 
 const MAX_BODY = 64 * 1024;
 const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look', 'judge']);
@@ -70,11 +71,16 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack, onOpen, 
       if (req.method !== 'GET') return send(405, 'Not allowed', 'text/plain');
       if (pathname === '/_unmaze/alive') return send(200, JSON.stringify({ session, dir }), 'application/json');
 
+      if (pathname === '/_unmaze/told') {
+        const now = readUnmaze(dir), some = existsSync(file);
+        return send(200, JSON.stringify({ told: some ? report(now, file, 'Not handed back yet.') : '', steps: some ? timeline(now, readEvents(file)) : [] }), 'application/json');
+      }
+
       const unmaze = readUnmaze(dir); // read every time, so edits show on reload
       if (pathname === '/') {
         const since = (name) => { try { return between(dir, name, null, null, session); } catch { return null; } }; // the overview does without
         const shown = unmaze.maps.find((x) => x.name === searchParams.get('map')) ?? firstMap(unmaze);
-        return send(200, dashboard(unmaze, analyseAll(unmaze), shown?.name, { since: shown && since(shown.name) }));
+        return send(200, dashboard(unmaze, analyseAll(unmaze), shown?.name, { since: shown && since(shown.name), about: aboutWork(dir) }));
       }
       if (pathname === '/compare') {
         const map = unmaze.maps.find((x) => x.name === searchParams.get('map')) ?? firstMap(unmaze);

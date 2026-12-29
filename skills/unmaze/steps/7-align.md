@@ -27,7 +27,7 @@ Settle it there first, in the brief, with the user. Then go through every page t
 
 Tell the user what you saw and what you propose, as a short list: what happened, which layer it comes from, what you would change. Ask where you are unsure what they meant; do not invent a reason. Do not touch the maps before they agree. Then edit, run `check`, and walk again. Work the decisions in one after the other, and `keep` a version after each: "What changed" in the browser then shows the user one decision at a time. Expect two or three rounds per part.
 
-**Somebody else has to see it first?** `share --kind result` makes one zip to look at in any browser, with the graphs as pictures. What they answer is a remark like any other.
+**Somebody else has to see it first?** `share --kind result` makes one zip to look at in any browser, with the graphs as pictures. They walk it, copy what is kept, and send that back in a message. What they answer is a remark like any other.
 
 **Then the next part.** When the report says a part is approved, record it in the log and go straight on; do not ask whether to continue. Add the next user type or group of goals to the same map, and go through steps 4 to 7 for that part. Earlier parts stay as agreed unless the new one affects them; `changes <map>` shows whether it does. When everything in the brief has its place, let the user walk the whole once.
 

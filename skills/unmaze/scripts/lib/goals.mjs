@@ -1,29 +1,9 @@
 // What it means to reach a goal, whatever the route. A goal is reached by doing something (data-done),
 // or by having seen something (data-needs without data-done). Without either, its journeys decide.
-import { access, actionsOf } from './analyse.mjs';
+import { finishOf, follow, isFormal, mineOf, seenOn } from './telling.mjs';
 import { agreedWords, says, smallWords, tokens, wordsIn } from './words.mjs';
 
-export const isFormal = (goal) => !!(goal?.done?.length || goal?.needs?.length);
-
-const mineOf = (brief, user) => { const open = access(brief); return (users) => !user || open(users, user); };
-
-function seenOn(page, mine) {
-  return page.shows.filter((s) => mine(s.users)).flatMap((s) => s.ids);
-}
-
-/** The test for one goal and one person: does this click, or being on this page, finish it? */
-export function finishOf(map, brief, goal, user) {
-  const mine = mineOf(brief, user);
-  const never = () => false;
-  if (goal.done.length) return { byClick: (from, l) => l.kind === 'action' && l.does.some((d) => goal.done.includes(d)), byPage: never };
-  if (goal.needs.length) return { byClick: never, byPage: (page, seen) => goal.needs.every((n) => seen.has(n)) };
-  const own = map.journeys.filter((j) => j.goal === goal.id && j.steps.length > 1 && mine(j.users));
-  const ends = own.map((j) => ({ last: j.steps[j.steps.length - 1], act: actionsOf(map, j.steps).pop() }));
-  return {
-    byClick: (from, l) => ends.some(({ act }) => act && act.from === from && act.to === l.to && act.labels.includes(l.label)),
-    byPage: (page, seen, clicks) => clicks > 0 && ends.some(({ act, last }) => !act && last === page),
-  };
-}
+export { finishOf, follow, isFormal };
 
 /** The links this person can use on a page, and that lead to a page they may open. */
 export function usable(map, brief, user, pageId) {
@@ -75,24 +55,6 @@ export function judge(map, brief, goal, user, from, link, seen = []) {
   if (!now || !then) return 'wrong';
   const left = then.links.length - now.links.length;
   return left < 0 ? 'right' : left === 0 ? 'detour' : 'wrong';
-}
-
-/** Follows a recorded walk: was the goal reached, after how many clicks, and with what still unseen? */
-export function follow(map, brief, goal, user, walk) {
-  const mine = mineOf(brief, user);
-  const finish = finishOf(map, brief, goal, user);
-  const pages = new Map(map.pages.map((p) => [p.id, p]));
-  const seen = new Set();
-  const look = (id) => { if (pages.has(id)) seenOn(pages.get(id), mine).forEach((x) => seen.add(x)); };
-  look(walk.path[0]);
-  if (finish.byPage(walk.path[0], seen, 0)) return { reached: true, clicks: 0, missing: [] };
-  for (const [i, c] of walk.clicks.entries()) {
-    const link = pages.get(c.from)?.links.find((l) => l.to === c.to && l.label === c.label);
-    if (link && finish.byClick(c.from, link)) return { reached: true, clicks: i + 1, missing: goal.needs.filter((n) => !seen.has(n)) };
-    look(c.to);
-    if (finish.byPage(c.to, seen, i + 1)) return { reached: true, clicks: i + 1, missing: [] };
-  }
-  return { reached: false, clicks: walk.clicks.length, missing: [] };
 }
 
 const FILLER = new Set(['a', 'an', 'the', 'all', 'my', 'your', 'this', 'one', 'view', 'see', 'open', 'show', 'go', 'to', 'i', 'you', 'have', 'already', 'no', 'not', 'yet', 'do', 'it', 'is', 'and', 'of', 'in']);
