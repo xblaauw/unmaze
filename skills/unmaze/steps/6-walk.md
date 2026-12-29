@@ -7,9 +7,10 @@ Run `walk` in the background, so you hear when it ends. It opens the browser. Te
 - the row of views draws the same map in six ways, each for its own question: clicks away, what belongs together, groups, one page at a time, goals, words. Clicks comes first; if the lines are too many there, suggest Focus or Groups. "Icons only" makes them compact, once the icons are known
 - after a change, "What changed" goes through it one decision at a time, with a yes, a no or a note on each
 - the names at the top show the map as one user type gets it, starting with the one who comes first
+- the card at the top has a goal to start with. After a walk it names the next one, and each goal that was walked says what they answered
 - "Walk it" gives them a goal without showing the intended path. "Show me the way" is something else: it marks the button they need on each page, and does not count as a walk. Suggest "Walk it" first, since somebody who has seen the way can no longer show whether it can be found
 - they can leave a note on any page, or say what they expected to find there
-- "Kept" at the top shows what you get to read, while it happens. During a walk it holds only their own steps, so that it does not give the way away. They can copy it for somebody else, with the version in it
+- "Kept" at the top opens what you get to read, while it happens. During a walk it holds only the steps of that walk, and pages do not show what leads to them, so that nothing gives the way away. They can copy it for somebody else, with the version in it
 - at the end, hand back for changes or approve a map
 
 **Can the user open it?** The address works on the computer where you run. In another app, on a phone or in the cloud, localhost is not theirs. Then it is up to you to bring the page to them, with what your surroundings offer: a preview, a forwarded port, a browser that is built in. Start it with the address that they will open: `walk --at https://<that address>`. Without `--at` everything but localhost is refused. Where there is no browser at all `walk` does not start, and says what you can do.

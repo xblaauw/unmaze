@@ -113,6 +113,9 @@ export function timeline(unmaze, events) {
   });
 }
 
+/** Of those lines, the ones of the walk that is going on. What was looked at before it can give the way away. */
+export const ofThisWalk = (steps) => steps.slice(Math.max(0, steps.findLastIndex((s) => /^- \S+ \+\S+ started /.test(s))));
+
 /** Everything an agent has to know of a session, as text. `raw` is the file it comes from, and `open` says why it was not handed back, when it did not just stop. */
 export function tell(unmaze, events, { by, raw, open } = {}) {
   const out = [];
