@@ -1,6 +1,6 @@
 # File format
 
-Plain HTML that opens in any browser without the tool. No styles, scripts, forms or pictures: `walk` and `share` leave them out. Close your tags. Name maps and pages with letters, digits and hyphens, so that the files work on every computer.
+Plain HTML that opens in any browser without the tool. No styles, scripts, forms or pictures of your own: `walk` and `share` leave them out. A line can say that it is a form or a picture, see [below](#mapsnamepagehtml). Close your tags. Name maps and pages with letters, digits and hyphens, so that the files work on every computer.
 
 ## brief.html
 
@@ -48,7 +48,7 @@ Once a map is approved, add `<meta name="unmaze:accepted" content="map-name">` t
 <p>One invoice: what it says, and whether it has been paid.</p>
 <ul class="contains">
   <li>Status and amount due</li>
-  <li>Lines and total</li>
+  <li data-as="table" data-has="Product, Number, Price">Lines and total</li>
   <li data-confirms="invoice-saved">Message after saving: the invoice is saved, and not sent yet</li>
 </ul>
 <h2>Where you can go</h2>
@@ -67,6 +67,20 @@ All pages of a map sit in one folder, with no subfolders. The file name is the p
 **Every page has the same three parts:** what it is, in one or two sentences; what is on it, at most six things; and where you can go. If it needs more, it may be two pages.
 
 **Describe, never imitate.** No examples, names or numbers, and no text as the app would print it: next to an explanation nobody can tell which is which. Describe a message by when it appears: `Message after saving: ...`.
+
+**Say what kind of thing a line is**, when somebody who walks would otherwise have to guess. Put `data-as` on the line, and Unmaze draws it, always in the same way. A line without it stays a line.
+
+| `data-as` | Is | `data-has` |
+|---|---|---|
+| `table` | Things to compare, in columns | The columns, at most eight: `Member, Borrowed, Returned` |
+| `list` | Things below each other | What each one says: `Tool, Due back` |
+| `form` | What people fill in | The fields |
+| `graph` | A picture of numbers | What is counted, and for each what: `Loans, Month`. Optional |
+| `picture` | A photo, drawing or map | None |
+| `text` | Something longer to read | None |
+| `message` | What the app says after or about something | None |
+
+Give the names in the words of the brief, and never a value: what stands in the cells is made up by Unmaze, as in "Member 1", so that nobody discusses it. Buttons and links are not a block. They stay under "Where you can go", and a form is sent by an action there. What somebody types in a form is not kept, and does not come back on the next page.
 
 **Write for whoever is looking.** When a page serves several user types, mark each line that is for some of them, instead of starting it with "For agents:". The viewer then sees only their own page: `<li data-users="agent">Requests waiting for a decision</li>`. Do the same with a summary that differs, using one `<p>` for each.
 

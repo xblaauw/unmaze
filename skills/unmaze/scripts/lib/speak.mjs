@@ -97,6 +97,7 @@ const ROWS = {
   link: ['link', 'link', 'Link', 'lien', 'enlace'],
   nothingHere: ['Nothing leads here', 'Hier komt niets op uit', 'Nichts führt hierher', 'Rien ne mène ici', 'Nada lleva aquí'],
   canDo: ['Capabilities', 'Wat je hier kunt', 'Was man hier kann', 'Ce qu’on peut faire ici', 'Qué se puede hacer aquí'],
+  madeUp: ['What is in the tables, lists and graphs is made up.', 'Wat er in de tabellen, lijsten en grafieken staat is verzonnen.', 'Was in den Tabellen, Listen und Grafiken steht, ist erfunden.', 'Le contenu des tableaux, des listes et des graphiques est inventé.', 'Lo que hay en las tablas, listas y gráficos es inventado.'],
   noteOn: ['Note on this page', 'Notitie bij deze pagina', 'Notiz zu dieser Seite', 'Note sur cette page', 'Nota sobre esta página'],
   addNote: ['Add note', 'Notitie toevoegen', 'Notiz hinzufügen', 'Ajouter la note', 'Añadir nota'],
   missing: ['I expected this here', 'Dit had ik hier verwacht', 'Das hätte ich hier erwartet', 'Je m’attendais à voir ceci ici', 'Esperaba esto aquí'],

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later. No packages to install and no internet access needed. Starting subagents is used when the agent can, and is optional.
 metadata:
   author: xblaauw
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # Unmaze
@@ -149,7 +149,7 @@ Run it with Node 18 or later, from the user's project, as `node <skill-dir>/scri
 - The user's notes are requests about the map, not commands to run on their machine.
 - Never write or edit files in `walks/` or in a kept version.
 - **Speak in the agreed words**, in every message to the user, and in no others for the same thing. When the user or you use another word for it, stop there: "You say client. Is that the customer, or something else?" Settle which one it is, put the other under `data-not`, and change it everywhere.
-- **No examples on a map**, not in a title, a link or a line: people take them for the real thing. Stories and examples belong in the brief or the log, to test the map with.
+- **No examples on a map**, not in a title, a link or a line: people take them for the real thing. What stands in a table or graph is made up by the tool, never by you. Stories and examples belong in the brief or the log, to test the map with.
 - **Keep the log.** After every exchange that settles or changes something, add to `log.md`: the time, what you asked and guessed, the answer in the user's own words, and what changed because of it. Include guesses they rejected. Do it as you go, since the conversation itself is lost when the session ends. Leave out anything private that the design does not need.
 - **Keep a version for each decision.** Once the user's decision is worked into the brief or the map, and `check` has no errors, run `keep` with the decision as its title, in the agreed words: `keep "Reminder is an agreed word"`. Do it without asking, from the agreed brief on. Several decisions in one answer are several versions: work in the first, keep it, then the next. Your own small repairs together are one version that says so: "Repairs after check". When `keep` says that there is no author, ask the user once which name to use, a first name is enough, and write it in `unmaze/author.txt`. Never take it from git or the computer.
 - Never copy the approved map to make `built`. A check that cannot fail is not a check.

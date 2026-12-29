@@ -16,7 +16,7 @@ With more than one user type, read [reference/growth.md](../reference/growth.md)
 
 In the map's first paragraph, say in one sentence what it bets on and what it gives up.
 
-Be quick and rough. Each page is a title, which is the kind of page in the words of the brief ("Invoice", not "Invoice 2041, Jansen"), what it is, what is on it, and where you can go. Every page says in its text, not only in its title and links, which of the agreed things or people it is about. No styling, no scripts, and no examples: see [reference/format.md](../reference/format.md). Start with the pages the goals need, and add others only when something requires them.
+Be quick and rough. Each page is a title, which is the kind of page in the words of the brief ("Invoice", not "Invoice 2041, Jansen"), what it is, what is on it, and where you can go. Every page says in its text, not only in its title and links, which of the agreed things or people it is about. Mark a line as a table, list, form, graph, picture, text or message where that is what people come for on the page, so that who walks does not have to imagine it. No styling, no scripts, and no examples: see [reference/format.md](../reference/format.md). Start with the pages the goals need, and add others only when something requires them.
 
 Run `gaps <map>` too: it shows who can open what, and which moments no page tells anyone about.
 

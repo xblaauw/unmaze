@@ -76,7 +76,7 @@
       if (about.size && !a.title) a.title = [...about].map((w) => `${w.word}: ${w.about}`).join('\n');
     });
     const texts = [], walker = document.createTreeWalker($('.body', section), NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, summary, label, select, textarea, [hidden]')) texts.push(walker.currentNode);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, summary, label, select, textarea, .made, [hidden]')) texts.push(walker.currentNode);
     const told = new Set();
     for (let node of texts) {
       let gone = 0; // the part of this text that comes before the marks made so far
