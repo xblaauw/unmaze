@@ -1518,3 +1518,83 @@ test('a block of a stranger cannot bring HTML along', async () => {
   assert.doesNotMatch(html, /<img|<script|<[^>]*\son(error|focus)=/);
   assert.match(html, /&lt;img src=x onerror=bad\(\)&gt;/);
 });
+
+/** The library with a tool that has a life of its own, and a page where the volunteer writes tools off. */
+function lending({ writeOff = 'free lent', back = 'returned free' } = {}) {
+  const { dir, map } = library(), brief = join(dir, 'brief.html');
+  edit(brief, ['<dt id="loan">', '<dt id="loan" data-of="tool">'], ['<dl id="words">', '<dl id="words"><dt id="tool">Tool</dt><dd>Something to borrow.</dd>'],
+    ['<ol data-life="loan"><li id="returned" data-by="volunteer">Returned</li></ol>', `<ol data-life="loan"><li id="handed-out" data-by="volunteer">Handed out</li><li id="overdue" data-by="time" data-from="handed-out">Overdue</li><li id="returned" data-by="volunteer" data-from="handed-out overdue" data-end>Returned</li></ol>
+<ol data-life="tool"><li id="free" data-by="volunteer" data-from="lent">Free</li><li id="lent" data-by="volunteer" data-from="free">Lent</li><li id="written-off" data-by="volunteer" data-from="${writeOff}" data-end>Written off</li></ol>`]);
+  edit(join(map, 'loan.html'), ['data-does="returned"', `data-does="${back}"`]);
+  edit(join(map, 'loans.html'), ['</ul></body>', '</ul><a href="loan.html" data-kind="action" data-does="handed-out lent">Hand out loan</a><a href="loans.html" data-kind="action" data-does="free">Add tool</a><a href="loans.html" data-kind="action" data-does="written-off">Write off tool</a></body>']);
+  return { dir, map, brief };
+}
+const proved = (dir, ...args) => { const r = run(dir, 'prove', ...args, '--json'); assert.equal(r.stderr, ''); return { ...JSON.parse(r.stdout), status: r.status }; };
+
+test('prove finds a button that does what cannot be, with the shortest story that leads there', () => {
+  const { dir } = lending();
+  const r = proved(dir, 'desk'), clash = r.findings.filter((f) => f.rule === 'clash' && /Take back loan/.test(f.message));
+  assert.equal(r.status, 1);
+  assert.equal(clash.length, 1);
+  assert.match(clash[0].message, /makes Tool "Free", but it is "Written off" by then.*Nobody can do anything else with Loan/);
+  assert.equal(clash[0].story.length, 3);
+  assert.match(clash[0].story[1], /^Volunteer: "Hand out loan" on Loans -> Loan is "Handed out", Tool is "Lent"$/);
+  assert.match(run(dir, 'prove', 'desk').stdout, /To fix[\s\S]*3\. Volunteer: "Write off tool"/);
+});
+
+test('prove finds nothing when the brief rules it out, and says what that does not mean', () => {
+  const { dir, map } = lending({ writeOff: 'free' });
+  edit(join(map, 'loans.html'), ['handed-out lent', 'handed-out']);
+  edit(join(map, 'loan.html'), ['returned free', 'returned']);
+  edit(join(dir, 'brief.html'), ['<li id="lent" data-by="volunteer" data-from="free">Lent</li>', ''], ['data-from="lent">Free', '>Free']);
+  const r = run(dir, 'prove', 'desk');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Nothing goes wrong in any of them/);
+  assert.match(r.stdout, /It does not say that the brief is right/);
+});
+
+test('prove finds what stays stuck, what goes round forever and what never happens', () => {
+  const life = (states) => {
+    const { dir } = library();
+    edit(join(dir, 'brief.html'), ['<li id="returned" data-by="volunteer">Returned</li>', states]);
+    return proved(dir).findings.map((f) => f.rule).filter((r) => r !== 'same-moment'); // that one has its own test
+  };
+  const out = '<li id="out" data-by="volunteer">Out</li>', end = '<li id="returned" data-by="volunteer" data-from="out" data-end>Returned</li>';
+  assert.deepEqual(life(out + end), []);
+  assert.deepEqual(life(`${out}<li id="lost" data-by="time" data-from="out">Lost</li>${end}`), ['stuck']);
+  assert.deepEqual(life(`${out}<li id="lost" data-by="time" data-from="out found">Lost</li><li id="found" data-by="time" data-from="lost">Found</li>${end}`), ['no-end']);
+  assert.deepEqual(life(`${out}<li id="lost" data-by="time">Lost</li>${end}`), ['never']);
+});
+
+test('prove tells a state without a button, a button of the wrong person, and who comes too late', () => {
+  const { dir, map, brief } = lending();
+  edit(brief, ['</dl>\n<dl id="words">', '<dt id="member">Member</dt><dd>Now and then.</dd></dl>\n<dl id="words">'],
+    ['data-from="handed-out overdue" data-end>Returned</li>', 'data-from="handed-out overdue" data-end>Returned</li><li id="lost" data-by="member" data-from="handed-out" data-end>Lost</li>']);
+  assert.ok(!proved(dir, 'desk').findings.some((f) => f.rule === 'never'), 'a map of a part may leave it out');
+  edit(join(map, '_journeys.html'), ['<meta name="unmaze:goals" content="G1">', '']);
+  assert.match(proved(dir, 'desk').findings.find((f) => f.rule === 'never').message, /Loan can never be "Lost": no button that Member can get to does it/);
+  assert.ok(proved(dir, 'desk').findings.some((f) => f.rule === 'wrong-person' && /"Write off tool" on Loans lets Member/.test(f.message)));
+  assert.ok(proved(dir).findings.some((f) => f.rule === 'same-moment' && /Member is about to make it "Lost", but Volunteer just made it "Returned"/.test(f.message)));
+});
+
+test('without an order there is nothing to prove, and a wrong one is named by the check', () => {
+  const { dir } = library();
+  const r = run(dir, 'prove', 'desk');
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /Nothing to prove yet/);
+  edit(join(dir, 'brief.html'), ['data-by="volunteer">Returned', 'data-by="volunteer" data-from="new lended">Returned']);
+  const check = run(dir, 'check');
+  assert.equal(check.status, 1);
+  assert.match(check.stdout, /comes after "lended", which is not in that life/);
+  assert.doesNotMatch(check.stdout, /comes after "new"/);
+});
+
+test('what is too large to try is never called proven', async () => {
+  const { prove, proveText } = await import('../skills/unmaze/scripts/lib/prove.mjs');
+  const many = Array.from({ length: 12 }, (_, i) => `t${i}`), state = (id, from, end) => ({ id, text: id, by: ['time'], from, end });
+  const brief = { users: [{ id: 'a', name: 'A' }], words: [], lives: many.map((t) => ({ thing: t, states: [state(`${t}-1`, null, false), state(`${t}-2`, [`${t}-1`], false), state(`${t}-3`, [`${t}-2`], true)] })) };
+  const link = { to: 'index.html', label: 'Start all', external: false, kind: 'action', when: null, users: [], does: many.map((t) => `${t}-1`) };
+  const text = proveText(prove(brief, { name: 'm', slice: [], pages: [{ id: 'index.html', title: 'Home', users: [], entry: null, links: [link] }] }));
+  assert.match(text, /NOT PROVEN, too many situations/);
+  assert.doesNotMatch(text, /Nothing goes wrong/);
+});

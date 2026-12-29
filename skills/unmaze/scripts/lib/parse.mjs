@@ -91,7 +91,7 @@ export function readBrief(dir) {
     system: text(first(t, byId('system'))),
     accepted: meta(t, 'accepted') || null,
     parked: items(t, 'parked').map(text),
-    lives: all(t, (n) => n.attrs['data-life']).map((n) => ({ thing: n.attrs['data-life'], states: n.children.filter((c) => c.tag === 'li').map((c) => ({ id: c.attrs.id ?? null, text: text(c), by: words(c.attrs['data-by']) })) })),
+    lives: all(t, (n) => n.attrs['data-life']).map((n) => ({ thing: n.attrs['data-life'], states: n.children.filter((c) => c.tag === 'li').map((c) => ({ id: c.attrs.id ?? null, text: text(c), by: words(c.attrs['data-by']), from: c.attrs['data-from'] == null ? null : words(c.attrs['data-from']), end: c.attrs['data-end'] != null })) })),
     settled: words(meta(t, 'settled')),
     users,
     requirements: items(t, 'requirements').map((n) => ({ id: n.attrs.id, text: text(n) })),

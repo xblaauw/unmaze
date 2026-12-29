@@ -20,6 +20,8 @@ Be quick and rough. Each page is a title, which is the kind of page in the words
 
 Run `gaps <map>` too: it shows who can open what, and which moments no page tells anyone about.
 
+Run `prove <map>` as well. It presses every button in every order, and finds what nobody thinks of: a button that changes two things while one of them cannot change any more, or a thing that nobody can get going again. Each comes with the story that leads to it. Fix what is a mistake in the map. When the brief does not say what should happen, ask the user: tell them the story, with your guess.
+
 Then write the intended journeys. Start each one where the person is when they think of it, usually Home or an email, and not on the page where it ends. End it on a page that says it is done. Run `check`. Fix what is under "To fix", put "To decide" to the user with your own guess, and leave "Good to know" unless something there surprises you. Change nothing only to empty the list, and say what you left on purpose and why. For each page that no journey passes, add the goal it serves, asking the user when it is new, or name the list or thing that needs it. Otherwise drop the page.
 
 An idea parked in step 1 may have its turn now. Look at the list, and tell the user which ones you used.
