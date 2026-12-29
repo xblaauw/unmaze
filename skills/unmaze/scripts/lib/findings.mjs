@@ -34,6 +34,7 @@ export const RULES = {
   'broken-link': ['fix', 'A link goes to a page that does not exist'],
   'no-label': ['fix', 'A link has no text'],
   'no-summary': ['fix', 'A page has no summary'],
+  block: ['fix', 'A block cannot be drawn as it is written'],
   unreachable: ['fix', 'Nothing leads to a page'],
   'dead-end': ['fix', 'A page leads nowhere'],
   'one-way': ['fix', 'There is no way back to the start'],

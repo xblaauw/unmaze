@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { access, goalsOf } from './analyse.mjs';
+import { blockOf, drawBlock, madeUp } from './blocks.mjs';
 import { points } from './findings.mjs';
 import { drawIcon, wordOfLink, wordOfPage } from './icons.mjs';
 import { clean, nonce, policy } from './safe.mjs';
@@ -139,13 +140,17 @@ function bodyOf(d, p, number) {
   const taken = new Set(); // a page can hold an id twice, a document cannot
   let titled = false;
   return clean(readFileSync(join(d.unmaze.dir, 'maps', map.name, p.id), 'utf8'), (n, inside) => {
-    const { attrs } = n, ids = who(list(attrs['data-users'])), href = attrs.href?.trim(), when = attrs['data-when'], kind = attrs['data-kind'] || 'go';
+    const { attrs } = n, block = n.tag === 'li' ? blockOf(attrs) : null, ids = who(list(attrs['data-users'])), href = attrs.href?.trim(), when = attrs['data-when'], kind = attrs['data-kind'] || 'go';
     for (const name of Object.keys(attrs)) {
       if (name.startsWith('data-')) delete attrs[name]; // these are the tool's own here
       else if (name === 'id') { const id = own(attrs.id).replace(/\s+/g, '-'); if (!id || taken.has(id)) delete attrs.id; else taken.add(attrs.id = id); } else if (REFERS.test(name)) attrs[name] = own(attrs[name]);
     }
     if (n.tag === 'h1') { const first = !titled; titled = true; return first ? (/<(a|button)\b/.test(inside) ? `<p>${inside}</p>` : '') : `<h2>${inside}</h2>`; }
-    if (n.tag !== 'a') { if (ids) { attrs['data-for'] = ids.join(' '); attrs['data-who'] = names(ids); } return null; }
+    if (n.tag !== 'a') {
+      if (ids) { attrs['data-for'] = ids.join(' '); attrs['data-who'] = names(ids); }
+      const drawn = drawBlock(block, inside);
+      return drawn && `<li class="drawn"${ids ? ` data-for="${esc(attrs['data-for'])}" data-who="${esc(attrs['data-who'])}"` : ''}>${drawn}</li>`;
+    }
     if (href == null) return inside;
     const external = /^([a-z][\w+.-]*:|\/\/)/i.test(href), to = external ? href : href.replace(/[?#].*$/, '').replace(/^\.\//, '') || p.id, label = textOf(n).replace(/\s+/g, ' ').trim();
     const text = `${drawIcon(wordOfLink({ to, label, kind, external }, map, agreed), { beside: label, size: 20 })}<span>${ids ? `<i class="for">${esc(names(ids))}</i>` : ''}${esc(label)}${when ? ` <small>(${esc(when)})</small>` : ''}</span>`;
@@ -164,7 +169,7 @@ function pageSection(d, p, number) {
   const nothing = p.id === 'index.html' ? say.isStart : p.entry != null ? fill(say.arrive, { x: p.entry || say.link }) : `${say.nothingHere}.`;
   const { lang, html } = bodyOf(d, p, number);
   return `<section class="page" id="${esc(p.id)}"${forWhom(ids)}><h1 tabindex="-1">${drawIcon(wordOfPage(p, agreed), { beside: p.title, size: 26 })}<span>${esc(p.title)}</span></h1>${ids?.length ? `<p class="soft">${esc(fill(say.only, { x: names(ids) }))}</p>` : ''}
-<div class="body" lang="${lang}" dir="auto">${html}</div>
+<div class="body" lang="${lang}" dir="auto">${html}</div>${madeUp(html) ? `<p class="soft made-up">${esc(say.madeUp)}</p>` : ''}
 <div class="foot">${p.unsure ? `<p><strong>${esc(say.notSure)}</strong> ${esc(p.unsure)}</p>` : ''}<h2>${esc(say.comesFrom)}</h2>${from.length || inNav ? `<ul>${from.map(({ q, l }) => `<li>${link(q)} ${esc(fill(say.byLink, { x: l.label }))}${l.when ? ` (${esc(l.when)})` : ''}</li>`).join('')}${inNav ? `<li>${esc(say.menu)}</li>` : ''}</ul>` : `<p>${esc(nothing)}</p>`}${caps.length ? `<h2>${esc(say.canDo)}</h2><ul>${caps.map((c) => `<li>${esc(c.id)} ${esc(c.text)}</li>`).join('')}</ul>` : ''}</div></section>`;
 }
 
@@ -179,6 +184,15 @@ const forTelling = (brief, map) => ({
 
 /** At the right of the bar, on every screen that an agent listens to: whether it still does, and the way to stop. A shared file has no agent. */
 const session = (say, site) => (site.shared ? '' : `<span id="unmaze-line" role="img" aria-label="${esc(say.connected)}" title="${esc(say.connected)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/><path class="cut" d="M3 3l18 18"/></svg></span><button type="button" id="unmaze-end">${esc(say.endSession)}</button>`);
+/** Ending asks why, with the same answers as at the bottom of the overview. `approve` is the name and the hint of approving, where a map can be approved. */
+const ending = (say, site, approve = null) => {
+  if (site.shared) return '';
+  const why = (id, name, hint) => `<button type="button" data-why="${id}"><strong>${esc(name)}</strong> <span>${esc(hint)}</span></button>`;
+  return `<dialog id="unmaze-why" aria-labelledby="unmaze-why-name"><h2 id="unmaze-why-name" tabindex="-1" autofocus>${esc(say.whyEnd)}</h2>
+<label for="unmaze-why-note">${esc(say.endNote)}</label><textarea id="unmaze-why-note" rows="3"></textarea>
+${why('back', say.handBack, say.backHint)}${approve ? why('approve', approve.name, approve.hint) : ''}${why('stop', say.justStop, say.stopHint)}
+<p><button type="button" class="plain" data-stay>${esc(say.goOnHere)}</button></p></dialog>`;
+};
 const lost = (site) => (site.shared ? '' : '<p id="unmaze-lost" role="status"></p>');
 
 /** What is kept at the bottom of the screen: a goal that somebody walks alone, the way that is shown, and what just happened. */
@@ -239,7 +253,7 @@ ${many ? `<p><label><input type="checkbox" id="prefer"> ${esc(fill(say.prefer, {
 <p class="does"><button type="button" id="hand-back">${esc(say.handBack)}</button> <button type="button" class="main" id="approve">${esc(isPart ? say.partRight : fill(say.approve, { x: map.title }))}</button> ${hint(say, say.twoButtons, `${say.backHint} ${isPart ? say.partHint : say.approveHint} ${say.notBuilt}`)}</p>${isPart ? `<p>${esc(fill(say.covers, { n: covered, x: brief.goals.length }))}</p>` : ''}</div>`}
 </section>
 ${map.pages.map((p, i) => pageSection(d, p, i + 1)).join('\n')}
-${docks(d)}`;
+${docks(d)}${ending(say, site, { name: isPart ? say.partRight : fill(say.approve, { x: map.title }), hint: `${isPart ? say.partHint : say.approveHint} ${say.notBuilt}` })}`;
 
   const goalText = (j) => brief?.goals.find((g) => g.id === j.goal)?.text;
   return shell(esc(app), draw ? `${body}<div class="unmaze-over" role="status"><div><h1>${esc(app)}</h1><p>${esc(say.making)}</p><progress value="0"></progress></div></div>` : body, {
@@ -301,7 +315,7 @@ ${text(all.filter((x) => !along(x)))}${folded.length ? `<details><summary>And ${
 <main><section class="changes" aria-label="What changed">
 ${v.groups.length ? '<p class="steps"><button type="button" data-go="-1">← Previous</button> <button type="button" data-go="1">Next →</button> <span></span></p>' : '<p>Nothing changed between these two.</p>'}
 ${lists.map((l) => `${l.heading ? `<h2>${esc(l.heading)}</h2>` : ''}<ol>${l.items.join('')}</ol>`).join('')}
-</section>${look.html}</main>`;
+</section>${look.html}</main>${ending(say, site)}`;
   return shell(esc(`What changed · ${map.title}`), body, {
     shared: false, map: name, say: inBrowser(say), ...look.state, people: {}, first: null, journeys: [],
     compare: {

@@ -9,10 +9,11 @@ Run `walk` in the background, so you hear when it ends. It opens the browser. Te
 - the names at the top show the map as one user type gets it, starting with the one who comes first
 - the card at the top has a goal to start with. After a walk it names the next one, and each goal that was walked says what they answered
 - "Walk it" gives them a goal without showing the intended path. "Show me the way" is something else: it marks the button they need on each page, and does not count as a walk. Suggest "Walk it" first, since somebody who has seen the way can no longer show whether it can be found
+- tables, lists and graphs on a page show what kind of thing is there, and what is in them is made up. What they type in a form is not kept
 - they can leave a note on any page, or say what they expected to find there
 - "Kept" at the top opens what you get to read, while it happens. During a walk it holds only the steps of that walk, and pages do not show what leads to them, so that nothing gives the way away. They can copy it for somebody else, with the version in it
 - at the top right a plug shows whether they are still connected. When it is cut through, `walk` has stopped and nothing is saved: start it again
-- at the end, hand back for changes or approve a map. "End session" at the top stops at any moment, without either
+- at the end, hand back for changes or approve a map. "End session" at the top can be pressed at any moment: it asks why, with those same answers or "Only stop for now", and has room for a note
 
 **Can the user open it?** The address works on the computer where you run. In another app, on a phone or in the cloud, localhost is not theirs. Then it is up to you to bring the page to them, with what your surroundings offer: a preview, a forwarded port, a browser that is built in. Start it with the address that they will open: `walk --at https://<that address>`. Without `--at` everything but localhost is refused. Where there is no browser at all `walk` does not start, and says what you can do.
 

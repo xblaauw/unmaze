@@ -89,6 +89,23 @@ details[open] > summary::before { content: "−"; }
 .go:hover, .action:hover { border-color: var(--ink); }
 .contains > li { padding: 10px 0; border-bottom: 1px solid var(--faint); }
 .contains > li:last-child { border: 0; }
+/* What a line is drawn as. Plain and grey: it says what kind of thing is there, and pulls towards nothing. */
+.block { display: grid; gap: 8px; }
+.block .says { font-weight: 600; }
+.block table { width: 100%; font-size: 15px; }
+.block :is(th, td) { padding: 7px 12px 7px 0; }
+.block tbody tr:last-child td { border: 0; }
+.made, .axis { color: var(--soft); }
+.page .block ul { margin: 0; }
+.block li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0; padding: 7px 0; border-top: 1px solid var(--faint); font-size: 15px; }
+.block > svg { display: block; width: 100%; height: auto; color: var(--faint); }
+.block .axis { margin: 0; font-size: 14px; }
+.block .along { text-align: end; }
+.block label { font-size: 15px; }
+.block input { margin: 4px 0 6px; }
+.picture > svg { background: var(--card); }
+.message .says { padding: 12px 14px; border: 1px solid var(--line); border-left-width: 5px; border-radius: 3px; background: var(--card); font-weight: 400; }
+.made-up { margin-top: 24px; font-size: 14px; }
 .global { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--faint); }
 .global ul { display: contents; }
 .global .go { width: auto; min-height: 38px; margin: 0; padding: 4px 14px; border-radius: 3px; gap: 6px; font-size: 15px; font-weight: 500; }
@@ -122,6 +139,14 @@ details[open] > summary::before { content: "−"; }
 #unmaze-line:not(.broken) .cut { display: none; }
 #unmaze-lost { flex-basis: 100%; max-width: none; margin: 0; color: #ff8a73; font-size: 15px; font-weight: 600; }
 #unmaze-lost:empty { display: none; }
+/* Why the session ends. No answer stands out. */
+#unmaze-why { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 22px 24px 10px; border: 0; border-top: 6px solid var(--mark); border-radius: 3px; background: var(--card); color: var(--ink); }
+#unmaze-why::backdrop { background: rgb(0 0 0 / .55); }
+#unmaze-why h2 { margin: 0 0 14px; }
+#unmaze-why h2:focus { outline: none; }
+#unmaze-why [data-why] { display: block; width: 100%; margin: 0 0 8px; padding: 11px 14px; font-weight: 400; text-align: start; }
+#unmaze-why [data-why] :is(strong, span) { display: block; }
+#unmaze-why [data-why] span { color: var(--soft); font-size: 14px; }
 #unmaze-told-open, #unmaze-end { flex: none; min-height: 40px; font-size: 15px; font-weight: 500; }
 .unmaze-bar .session button { border-color: var(--line); }
 .unmaze-bar select { color-scheme: dark; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--black); color: #fff; }

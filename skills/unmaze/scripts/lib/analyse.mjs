@@ -1,5 +1,6 @@
 // Compares what a map makes possible with what its journeys intend.
 
+import { wrongWith } from './blocks.mjs';
 import { withGroup } from './findings.mjs';
 import { goalFindings } from './goals.mjs';
 import { findIcons, hasIcon } from './icons.mjs';
@@ -181,6 +182,10 @@ export function analyseMap(map, brief) {
       const shut = target ? people.filter((u) => open(p.users, u.id) && open(l.users, u.id) && !open(target.users, u.id)) : [];
       if (shut.length) add('warn', 'locked-link', `"${l.label}" on ${p.title} is shown to ${who(shut.map((u) => u.id))}, who cannot open ${target.title}`, [p.id]);
       if (brief) for (const u of l.users) if (!users.has(u)) add('error', 'unknown-user', `"${l.label}" on ${p.title} is for "${u}", who is not in the brief`, [p.id]);
+    }
+    for (const b of p.blocks) {
+      const wrong = b.placed ? wrongWith(b) : 'has a data-as, but only a line of <ul class="contains"> is drawn as a block';
+      if (wrong) add('warn', 'block', `"${b.text}" on ${p.title} ${wrong}`, [p.id]);
     }
     if (brief) {
       for (const c of p.capabilities) if (!caps.has(c)) add('error', 'unknown-capability', `${p.title} refers to ${c}, which is not in the brief`, [p.id]);

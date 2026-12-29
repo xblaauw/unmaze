@@ -76,7 +76,7 @@
       if (about.size && !a.title) a.title = [...about].map((w) => `${w.word}: ${w.about}`).join('\n');
     });
     const texts = [], walker = document.createTreeWalker($('.body', section), NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, summary, label, select, textarea, [hidden]')) texts.push(walker.currentNode);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a, button, nav, summary, label, select, textarea, .made, [hidden]')) texts.push(walker.currentNode);
     const told = new Set();
     for (let node of texts) {
       let gone = 0; // the part of this text that comes before the marks made so far
@@ -869,18 +869,21 @@
     const closing = $('#closing');
     closing.value = recall('closing') ?? '';
     closing.addEventListener('input', () => store.set('closing', closing.value));
-    const handBack = async (approved) => {
-      try {
-        if ($('#prefer')?.checked) await post({ type: 'prefer', map: C.map });
-        await post({ type: 'hand-back', map: C.map, approved, text: closing.value.trim() });
-      } catch { alert(say.notSaved); return; }
-      store.set('closing', null);
-      store.set('walked', null);
-      waitForNext(approved ? say.isApproved : say.isBack);
-    };
-    $('#hand-back').addEventListener('click', () => handBack(false));
-    $('#approve').addEventListener('click', () => handBack(true));
+    $('#hand-back').addEventListener('click', () => finish('back', closing.value));
+    $('#approve').addEventListener('click', () => finish('approve', closing.value));
     return { enter, become };
+  }
+
+  /** The end of the session: handed back for changes, approved, or only stopped. */
+  async function finish(why, note) {
+    const text = note.trim();
+    try {
+      if (why !== 'stop' && $('#prefer')?.checked) await post({ type: 'prefer', map: C.map });
+      await post(why === 'stop' ? { type: 'end-session', map: C.map, text: text || undefined } : { type: 'hand-back', map: C.map, approved: why === 'approve', text });
+    } catch { alert(say.notSaved); return; }
+    for (const key of ['closing', 'walk', 'walked']) store.set(key, null);
+    $('#unmaze-why').close();
+    waitForNext({ back: say.isBack, approve: say.isApproved, stop: say.isEnded }[why]);
   }
 
   /** Whether the agent still listens. It is asked every few seconds, and when something could not be saved. */
@@ -902,14 +905,12 @@
     const ask = async () => { try { tell((await fetch('/_unmaze/alive', { signal: AbortSignal.timeout(3000) })).ok); } catch { tell(false); } };
     setInterval(ask, 4000);
     addEventListener('focus', ask);
-    end.addEventListener('click', async () => {
-      if (!confirm(say.endSure)) return;
-      try { await post({ type: 'end-session', map: C.map, text: $('#closing')?.value.trim() || undefined }); } catch { alert(say.notSaved); ask(); return; }
-      store.set('closing', null);
-      store.set('walk', null);
-      store.set('walked', null);
-      waitForNext(say.isEnded);
-    });
+    // The note is the one at the bottom of the overview: what is typed in one place is there in the other.
+    const why = $('#unmaze-why'), note = $('textarea', why);
+    end.addEventListener('click', () => { note.value = recall('closing') ?? ''; why.showModal(); });
+    note.addEventListener('input', () => { store.set('closing', note.value); if ($('#closing')) $('#closing').value = note.value; });
+    $$('[data-why]', why).forEach((b) => b.addEventListener('click', async () => { await finish(b.dataset.why, note.value); ask(); }));
+    $('[data-stay]', why).addEventListener('click', () => why.close());
   }
 
   async function waitForNext(title) {

@@ -1454,5 +1454,67 @@ test('a shared file has no agent, so it has no line to one and no session to end
   const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
   const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze), undefined, { site: { shared: true, map: (x) => `${x}.html` } });
   assert.match(html, /id="unmaze-told-open"/);
-  assert.doesNotMatch(html, /id="unmaze-(line|end|lost)"/);
+  assert.doesNotMatch(html, /id="unmaze-(line|end|lost|why)"/);
+});
+
+test('ending the session asks why, with the same answers as at the bottom, and a note that may stay empty', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze));
+  const why = html.split('<dialog id="unmaze-why"')[1].split('</dialog>')[0];
+  assert.deepEqual([...why.matchAll(/data-why="(\w+)"/g)].map((m) => m[1]), ['back', 'approve', 'stop']);
+  for (const id of ['hand-back', 'approve']) {
+    const name = html.match(new RegExp(`id="${id}">([^<]+)<`))[1];
+    assert.ok(why.includes(`<strong>${name}</strong>`), `${id} is called the same in both places`);
+  }
+  assert.match(why, /<label for="unmaze-why-note">[^<]*You can leave this empty/);
+  assert.doesNotMatch(why, /class="main"/, 'no answer stands out');
+});
+
+test('a line can be drawn as one of the blocks, and says the same to who reads it as text', async () => {
+  const { BLOCKS } = await import('../skills/unmaze/scripts/lib/blocks.mjs');
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir, map } = library();
+  const show = () => { const unmaze = readUnmaze(dir); return dashboard(unmaze, analyseAll(unmaze)).split('id="loan.html"')[1].split('</section>')[0]; };
+  assert.doesNotMatch(show(), /class="block|made-up/, 'a line of before stays a line');
+  edit(join(map, 'loan.html'), ['<li data-shows="who">Who has it</li>', `<li data-shows="who">Who has it</li>${BLOCKS.map((b) => `<li data-as="${b}" data-has="Tool, Due back" data-users="volunteer">A ${b} of it</li>`).join('')}`]);
+  const html = show();
+  for (const b of BLOCKS) assert.match(html, new RegExp(`<div class="block ${b}"><div class="says">A ${b} of it</div>`));
+  assert.match(html, /<th scope="col">Due back<\/th>[\s\S]*<td>Tool 1<\/td><td>Due back 1<\/td>/);
+  assert.match(html, /<label>Due back<input autocomplete="off"><\/label>/);
+  assert.match(html, /What is in the tables, lists and graphs is made up\./);
+  assert.doesNotMatch(html, /<button[^>]*>(Send|Save|OK)/i, 'a form has no button: that would hint at the way');
+  assert.equal(run(dir, 'check').status, 0);
+  assert.doesNotMatch(run(dir, 'check').stdout, /data-as|data-has/);
+  assert.match(run(dir, 'graph', 'desk', '--json').stdout, /./);
+  assert.ok(readUnmaze(dir).maps[0].pages.find((p) => p.id === 'loan.html').lines.some((l) => l.text === 'A table of it (table: Tool, Due back)'), 'a rehearsal and the changes read it too');
+});
+
+test('the check finds a block that cannot be drawn, and the page then shows the line', async () => {
+  const { dir, map } = library();
+  edit(join(map, 'loan.html'), ['<li data-shows="who">Who has it</li>', '<li data-shows="who">Who has it</li><li data-as="chart">How often</li><li data-as="table">Earlier loans</li>'], ['<p>One loan.</p>', '<p data-as="text">One loan.</p>']);
+  const { stdout } = run(dir, 'check');
+  assert.match(stdout, /"How often" on Loan is drawn as "chart", which does not exist/);
+  assert.match(stdout, /"Earlier loans" on Loan is a table, and does not say what is in it/);
+  assert.match(stdout, /"One loan\." on Loan has a data-as, but only a line/);
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze));
+  assert.match(html, /<li>How often<\/li><li>Earlier loans<\/li>/);
+});
+
+test('a block of a stranger cannot bring HTML along', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { BLOCKS } = await import('../skills/unmaze/scripts/lib/blocks.mjs');
+  const { dir, map } = library(), bad = '&lt;img src=x onerror=bad()&gt;, &quot; onfocus=&quot;bad()';
+  edit(join(map, 'loan.html'), ['<li data-shows="who">Who has it</li>', [...BLOCKS, 'constructor', '&quot;&gt;&lt;script&gt;'].map((b) => `<li data-as="${b}" data-has="${bad}">It<script>bad()</script></li>`).join('')]);
+  const unmaze = readUnmaze(dir), html = unscripted(dashboard(unmaze, analyseAll(unmaze))).split('id="loan.html"')[1].split('</section>')[0];
+  assert.doesNotMatch(html, /<img|<script|<[^>]*\son(error|focus)=/);
+  assert.match(html, /&lt;img src=x onerror=bad\(\)&gt;/);
 });
