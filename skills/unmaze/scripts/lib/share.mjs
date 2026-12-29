@@ -1,4 +1,4 @@
-// Packs work in one zip: only to look at, to go on with, or with everything there is. Opening one is in receive.mjs.
+// Packs work in one zip: the result, the work with what was said, or everything there is. Opening one is in receive.mjs.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { analyseAll } from './analyse.mjs';
@@ -36,6 +36,8 @@ In a coding agent that has the skill Unmaze, from the folder of your project:
 
 or ask in your own words: "Use unmaze to go on with ${file}." Give it the zip as it is. The agent reads where the work stands and goes on from there.
 
+Then everything works: ask it to start the walk, and you can leave a note on every page, and what you walk is saved. In ${START} that is left out, because it is only to look at.
+
 The skill is free, and installs with
 
     npx skills add xblaauw/unmaze
@@ -47,7 +49,7 @@ const MONTHS = 'January February March April May June July August September Octo
 const madeBy = (author, date) => { const [y, m, d] = date.split('-').map(Number); return author ? `Made by ${author}, ${d} ${MONTHS[m - 1]} ${y}` : ''; };
 const number = (n) => String(n).padStart(3, '0');
 
-const readme = (name, file, date, kind, own, by, app, marked, others, pictures) => `${name}
+const readme = (name, file, date, kind, own, by, app, others, pictures) => `${name}
 ${'='.repeat(name.length)}
 ${by ? `\n${by}\n` : ''}
 This is a map of an app that has not been built yet, or is going to change: its pages, how they link, and the words for the things in it. It is a sketch to talk about. It says nothing about how the app will look.
@@ -59,14 +61,15 @@ LOOK AT IT
 2. Open ${START} with a double-click.
 
 It opens in your browser. Nothing to install, no internet needed. What you click is not sent or saved anywhere, so tell the person who gave you this what you think.
-${kind === 'result' ? '' : goOn(file)}
+${goOn(file)}
 
 WHAT IS IN IT
 
 ${START}           to look at: the whole map, with the graphs and every page
-${others ? 'other-maps/            the other maps of the same app\n' : ''}${pictures ? 'images/                the graphs as pictures, to zoom in on\n' : ''}${kind === 'result' ? '' : `${kind === 'everything' ? `talks/                 the conversations about it, to read: open talks/index.html
+${others ? 'other-maps/            the other maps of the same app\n' : ''}${pictures ? 'images/                the graphs as pictures, to zoom in on\n' : ''}${kind === 'everything' ? `talks/                 the conversations about it, to read: open talks/index.html
 unmaze/                to go on with: ${app ? 'the folder of the app, with every version to open by itself,' : 'the whole folder, with'} the walks, the tests and the conversations as they were kept` : `unmaze/                to go on with: the brief${own.length ? `, ${own.map((f) => ({ 'idea.md': 'the idea', 'log.md': 'the log of the conversation' })[f]).join(', ')}` : ''} and the maps`}
-`}${marked ? 'unmaze.json            which version it is, and when it was made\n' : ''}${kind === 'work' && own.length ? `\n${own.join(' and ')} ${own.length > 1 ? 'hold' : 'holds'} what people said, in their own words. Think of that before you pass this on.\n` : ''}
+unmaze.json            which version it is, and when it was made
+${kind === 'work' && own.length ? `\n${own.join(' and ')} ${own.length > 1 ? 'hold' : 'holds'} what people said, in their own words. Think of that before you pass this on.\n` : ''}
 Made on ${date} with Unmaze ${version()}.
 `;
 
@@ -83,11 +86,11 @@ export function byLine(brief, about, author, when) {
 }
 
 /** The copy to look at, of any unmaze folder: [path, text] pairs. It is the dashboard as `walk` serves it, one file for each map, with open-me.html on top. */
-export function viewable(dir, { kind = 'result', by = '' } = {}) {
+export function viewable(dir, { kind = 'result', by = '', goOn = false } = {}) {
   const unmaze = readUnmaze(dir), first = firstMap(unmaze)?.name, results = analyseAll(unmaze);
   const file = (map, up = '') => {
     const at = (name) => (name === first ? `${up}${START}` : `${up}other-maps/${encodeURIComponent(name)}.html`);
-    return dashboard(unmaze, results, map, { site: { shared: true, by, goOn: kind !== 'result', talks: kind === 'everything' ? `${up}talks/index.html` : null, map: at } });
+    return dashboard(unmaze, results, map, { site: { shared: true, by, goOn, talks: kind === 'everything' ? `${up}talks/index.html` : null, map: at } });
   };
   return [[START, file(first)], ...unmaze.maps.filter((m) => m.name !== first).map((m) => [`other-maps/${m.name}.html`, file(m.name, '../')])];
 }
@@ -158,19 +161,17 @@ export const aboutOf = (v, app) => ({ folder: basename(app), app: v.app, id: v.u
 export function pack(dir, file, { kind = 'work', without = [], talks: given = [], author = '', about = null } = {}) {
   const { brief, maps } = readUnmaze(dir);
   if (!brief) throw new Error('there is no brief yet, so there is nothing to share');
-  const date = new Date().toISOString().slice(0, 10), app = kind === 'everything' && about ? about.whole : null, marked = kind !== 'result' || !!about;
+  const date = new Date().toISOString().slice(0, 10), app = kind === 'everything' && about ? about.whole : null;
   const when = (about?.kept ?? date).slice(0, 10), by = [about && `Version ${number(about.number)}: ${about.title}`, madeBy(author, when)].filter(Boolean).join('. ');
   // The pictures lie beside the version they are of. Making them is up to the command: here they only go along.
   const pictures = about ? imagesIn(dirname(dir), { brief, maps }) : { files: [], missing: [] };
-  const sources = kind === 'result' || app ? [] : sourcesOf(dir, without);
+  const sources = app ? [] : sourcesOf(dir, kind === 'result' ? ['idea', 'log'] : without);
   const own = (app ? sourcesOf(join(app, 'now')) : sources).filter(([f]) => OWN_WORDS.includes(f));
   const all = kind === 'everything' ? addAll(app ? join(app, 'now') : dir, given) : null;
-  const [start, ...look] = viewable(dir, { kind, by: byLine(brief, about, author, when) });
-  const files = [start, ['README.txt', readme(brief.name || 'Unmaze', file, date, kind, own.map(([f]) => f), by, app, marked, maps.length > 1, pictures.files.length)], ...look, ...pictures.files];
-  if (marked) {
-    const { whole, ...ids } = about ?? {};
-    files.push(['unmaze.json', `${JSON.stringify({ format: all ? 2 : 1, skill: 'unmaze', kind, ...(author && { author }), version: version(), made: date, step: nextStep(dir).step, ...ids, ...(author && { author }) }, null, 2)}\n`]);
-  }
+  const [start, ...look] = viewable(dir, { kind, goOn: true, by: byLine(brief, about, author, when) });
+  const files = [start, ['README.txt', readme(brief.name || 'Unmaze', file, date, kind, own.map(([f]) => f), by, app, maps.length > 1, pictures.files.length)], ...look, ...pictures.files];
+  const { whole, ...ids } = about ?? {};
+  files.push(['unmaze.json', `${JSON.stringify({ format: all ? 2 : 1, skill: 'unmaze', kind, ...(author && { author }), version: version(), made: date, step: nextStep(dir).step, ...ids, ...(author && { author }) }, null, 2)}\n`]);
   const at = app ? `unmaze/${basename(app)}` : 'unmaze';
   files.push(...[...sources, ...(all?.files ?? [])].map(([f, x]) => [`${at}/${f}`, x]), ...(all?.pages ?? []).map(([f, x]) => [`talks/${f}`, x]));
   const zip = writeZip(files);

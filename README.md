@@ -54,8 +54,8 @@ The zip also holds the graphs as pictures, in `images/`: clicks, network, groups
 
 There are three kinds of zip, and your agent asks which one you want:
 
-- **Result:** only to look at.
-- **Work:** one version, also to go on with. It adds the brief, the maps, your idea and the log of the conversation. The last two are in your own words, and can be left out.
+- **Result:** one version: the brief and the maps, without what you said on the way there.
+- **Work:** the same, with your idea and the log of the conversation. Those are in your own words, and can be left out.
 - **Everything:** the whole folder of the app, with every version and its pictures, walk, test and conversation with your agent about it. Be careful who you share this with: it can hold sensitive or secret information.
 
 Every decision is kept as a version, so you can send 003 today and 004 next week. If the other person changed nothing, they go on from 004 and hear what changed. If they did, your version is placed beside theirs, with your name, and they choose what to take over. Nothing is merged by itself.
@@ -68,7 +68,7 @@ It does not design how things look, choose technology or write app code. It is n
 
 ## Privacy
 
-Everything stays on your computer. `walk` serves the map on localhost only and writes your clicks and notes to `walks/` in the folder of the app, in `unmaze/`. Look at that folder before you publish a project. Nothing is sent when you share: you get a file, and decide yourself who receives it.
+Everything stays on your computer. `walk` serves the map on localhost only, unless your agent names one other address where you open it, and writes your clicks and notes to `walks/` in the folder of the app, in `unmaze/`. Look at that folder before you publish a project. Nothing is sent when you share: you get a file, and decide yourself who receives it.
 
 ## Development
 

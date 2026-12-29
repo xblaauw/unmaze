@@ -326,12 +326,16 @@ test('a shared zip can be looked at without a server, and opened to go on with',
     assert.doesNotMatch(html, /(?:href|src)="\/|id="hand-back"|id="unmaze-note"/, `${file} needs a server`);
     for (const [, to] of html.matchAll(/(?:href|src)="([^"#:]+)"/g)) assert.ok(files.has(posix.join(posix.dirname(file), decodeURIComponent(to))), `${file} leads to ${to}`);
   }
-  assert.match(files.get('README.txt'), /open-me\.html[\s\S]*\/unmaze unmaze-tool-library-work\.zip/);
+  assert.match(files.get('README.txt'), /open-me\.html[\s\S]*\/unmaze unmaze-tool-library-work\.zip[\s\S]*leave a note on every page/);
+  assert.match(files.get('open-me.html'), /Here you can only look\. Open the same zip in a coding agent/);
 
   const there = fresh();
   const opened = run(there, 'open', zip);
   assert.equal(opened.status, 0, opened.stderr);
-  assert.match(opened.stdout, /Step 5:/);
+  assert.match(opened.stdout, /leave a note on every page[\s\S]*offer to start walk now[\s\S]*Step 5:/);
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs'), { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs'), { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const again = readUnmaze(join(there, 'tool-library', 'now'));
+  assert.match(dashboard(again, analyseAll(again), 'desk'), /id="unmaze-note"/, 'what was left out to look at is back once it is opened');
   const sources = (d) => readdirSync(d, { recursive: true }).map(String).filter((f) => /\.(html|md)$/.test(f)).sort();
   const now = join(there, 'tool-library', 'now');
   assert.deepEqual(sources(now), sources(dir));
@@ -395,22 +399,28 @@ test('a zip with anything strange in it is refused, and nothing is written', asy
 const runAt = (home, dir, ...args) => spawnSync(process.execPath, [tool, ...args, '--dir', dir], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: home } });
 const lines = (...rows) => rows.map((r) => `${JSON.stringify(r)}\n`).join('');
 
-test('a zip of the kind result is only to look at, whatever it is called', async () => {
-  const { readZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
+test('a zip of the kind result can be gone on with, and holds nothing that was said', async () => {
+  const { readZip, writeZip } = await import('../skills/unmaze/scripts/lib/zip.mjs');
   const { dir } = library(), project = dirname(dir);
   writeFileSync(join(dir, 'log.md'), 'We said: loan.');
   const out = run(dir, 'share', '--kind', 'result'), zip = join(project, 'unmaze-tool-library-result.zip');
   assert.equal(out.status, 0, out.stderr);
   assert.doesNotMatch(out.stdout, /Tell the user/);
   const files = readZip(readFileSync(zip));
-  assert.deepEqual([...files.keys()].filter((f) => !/^(open-me\.html|README\.txt)$/.test(f)), []);
-  for (const [f, text] of files) if (!/\.(js|css)$/.test(f)) assert.doesNotMatch(text, /\/unmaze |Going on with it|GO ON WITH IT/, f);
+  assert.deepEqual([...files.keys()].filter((f) => !/^(open-me\.html|README\.txt|unmaze\.json|unmaze\/brief\.html|unmaze\/maps\/desk\/[\w-]+\.html)$/.test(f)), []);
+  for (const [f, text] of files) assert.doesNotMatch(text, /We said: loan|Tools go missing/, f);
+  assert.match(files.get('README.txt'), /\/unmaze unmaze-tool-library-result\.zip/);
+  assert.match(out.stdout, /Not inside: .*idea\.md, log\.md/);
   const there = fresh(), renamed = join(project, 'from Ann (1).zip');
   cpSync(zip, renamed);
-  const opened = run(there, 'open', renamed);
-  assert.equal(opened.status, 2);
-  assert.match(opened.stderr, /only to look at[\s\S]*ask who sent it/);
-  assert.ok(!existsSync(there));
+  const opened = run(there, 'open', renamed), now = join(there, 'tool-library', 'now');
+  assert.equal(opened.status, 0, opened.stderr);
+  assert.match(opened.stdout, /offer to start walk now/);
+  assert.equal(readFileSync(join(now, 'maps', 'desk', 'loan.html'), 'utf8'), readFileSync(join(dir, 'maps', 'desk', 'loan.html'), 'utf8'));
+  assert.ok(!existsSync(join(now, 'log.md')) && !existsSync(join(now, 'idea.md')));
+  const before = join(project, 'before.zip');
+  writeFileSync(before, writeZip([...files].filter(([f]) => !f.startsWith('unmaze/'))));
+  assert.match(run(fresh(), 'open', before).stderr, /only to look at[\s\S]*ask who sent it/, 'a result of an older Unmaze');
   assert.equal(run(dir, 'share').status, 0);
   cpSync(join(project, 'unmaze-tool-library-work.zip'), join(project, 'unmaze-tool-library-result (1).zip'));
   assert.equal(run(there, 'open', join(project, 'unmaze-tool-library-result (1).zip')).status, 0, 'what is inside counts, not the name');
@@ -912,7 +922,7 @@ test('a zip is made of a kept version, and its name says which', async () => {
   const read = (name) => readZip(readFileSync(join(project, `unmaze-tool-library-${name}-kim.zip`)));
   const folder = (f) => readdirSync(join(app, f), { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => posix.join(...join(x.parentPath ?? x.path, x.name).slice(join(app, f).length + 1).split(/[\\/]/))).sort();
   const [result, work, everything] = ['result-002', 'work-004', 'everything'].map(read);
-  assert.deepEqual([...result.keys()].sort(), folder('002-reminder-is-an-agreed-word').filter((f) => !f.startsWith('unmaze/')), 'a version folder without its unmaze/');
+  assert.deepEqual([...result.keys()].sort(), folder('002-reminder-is-an-agreed-word').filter((f) => !['unmaze/idea.md', 'unmaze/log.md'].includes(f)), 'a version folder without the idea and the log');
   assert.deepEqual([...work.keys()].sort(), folder('004-since-when'), 'one whole version folder');
   assert.deepEqual([...everything.keys()].filter((f) => f.startsWith('unmaze/tool-library/') && !f.includes('/talks/')).sort(), folder('.').filter((f) => f !== 'now/author.txt').map((f) => `unmaze/tool-library/${f}`), 'the whole folder of the app');
   for (const files of [result, work]) assert.match(files.get('open-me.html'), /Version 00\d: .*\. Made by Kim, \d/);
@@ -1245,4 +1255,36 @@ test('on a page only the way that is shown has a colour', () => {
   assert.ok(rules.some(([on, does]) => on === '.page a' && /color: inherit/.test(does)), 'a link on a page does not take the colour of links elsewhere');
   assert.ok(rules.some(([on, does]) => on.startsWith('.page') && on.includes(':focus-visible') && /outline: 2px dashed/.test(does)), 'what has the focus does not look like what the way points at');
   assert.doesNotMatch(render, /class="main" data-end/, 'no answer about a walk stands out');
+});
+
+test('the work after the result of one version brings the idea and the log, and says so', () => {
+  const { root } = decided(), a = join(dirname(root), 'a.zip'), b = join(dirname(root), 'b.zip'), there = fresh();
+  assert.equal(run(root, 'share', a, '--kind', 'result', '--version', '3').status, 0);
+  assert.equal(run(root, 'share', b, '--version', '3').status, 0);
+  assert.equal(run(there, 'open', a).status, 0);
+  const second = run(there, 'open', b);
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /That version is here already[\s\S]*Also in this zip[\s\S]*idea\.md/);
+});
+
+test('a walk lets in the one other address that the user opens it at', async (t) => {
+  const { request } = await import('node:http'), { connect } = await import('node:net');
+  const { startServer } = await import('../skills/unmaze/scripts/lib/server.mjs');
+  const { dir } = library(), s = await startServer(dir, { port: 0, at: 'https://preview.example.com/' }), { port } = s.server.address();
+  t.after(() => s.server.close());
+  const ask = (host, origin) => new Promise((resolve, reject) => {
+    const r = request({ host: '127.0.0.1', port, path: origin ? '/_unmaze/event' : '/', method: origin ? 'POST' : 'GET', agent: false, headers: { host, ...(origin && { origin }) } }, (res) => { res.resume(); resolve(res); });
+    r.on('error', reject);
+    r.end(origin && '{"type":"note","text":"Where is the drill?"}');
+  });
+  const own = `localhost:${port}`, there = 'preview.example.com';
+  for (const host of [own, there]) assert.equal((await ask(host)).statusCode, 200, host);
+  assert.equal((await ask(there)).headers['x-frame-options'], undefined, 'a preview can show it');
+  for (const host of [own, there]) assert.equal((await ask(host, `https://${there}`)).statusCode, 200, 'a note arrives');
+  assert.equal((await ask('example.com')).statusCode, 403);
+  const bare = await new Promise((resolve, reject) => { const c = connect(port, '127.0.0.1', () => c.end('GET / HTTP/1.0\r\n\r\n')); let out = ''; c.on('data', (d) => { out += d; }); c.on('end', () => resolve(out)); c.on('error', reject); });
+  assert.match(bare, /^HTTP\/1\.1 403/, 'without a name nobody comes in');
+  for (const origin of ['https://example.com', `http://${there}`, 'null']) assert.equal((await ask(there, origin)).statusCode, 403, origin);
+  assert.equal(s.server.address().address, '127.0.0.1');
+  for (const wrong of ['preview.example.com', '*', 'file:///x']) assert.match(run(dir, 'walk', '--no-open', '--at', wrong).stderr, /--at needs a whole address/);
 });
