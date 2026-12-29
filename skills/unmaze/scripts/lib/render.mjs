@@ -18,7 +18,7 @@ const place = (id) => `#${encodeURIComponent(id)}`;
 const json = (x) => JSON.stringify(x).replace(/</g, '\\u003c');
 const ui = (name) => readFileSync(new URL(`../ui/${name}`, import.meta.url), 'utf8');
 /** The code that tells what a walk was, for a page that no agent listens to. */
-const telling = () => `const TELLING=(()=>{${readFileSync(new URL('./telling.mjs', import.meta.url), 'utf8').replace(/^export /gm, '')}\nreturn{message,tell,timeline}})();`;
+const telling = () => `const TELLING=(()=>{${readFileSync(new URL('./telling.mjs', import.meta.url), 'utf8').replace(/^export /gm, '')}\nreturn{message,ofThisWalk,tell,timeline}})();`;
 const list = (s) => (s ?? '').split(/[\s,]+/).filter(Boolean);
 const textOf = (n) => (typeof n === 'string' ? n : n.children.map(textOf).join(''));
 
@@ -79,8 +79,8 @@ function journeyItem(d, j, ways, alone) {
   const { brief, say, map } = d, goal = brief?.goals.find((g) => g.id === j.goal), way = Object.values(ways)[0];
   const title = (id) => map.pages.find((p) => p.id === id)?.title ?? id;
   const others = j.others.slice(0, 5).map((r) => `<li><button type="button" class="plain" data-path="${esc(r.join('|'))}">${esc(r.map(title).join(' → '))}</button></li>`).join('');
-  return `<li class="card"${d.forWhom(j.users.length ? d.who(j.users) : null)}>${d.several ? `<p class="labels">${d.labels(j.users)}</p>` : ''}<h3>${esc(goal?.text ?? j.title)}${alone ? '' : `: ${esc(j.title)}`}</h3>
-${goal?.start ? `<p class="soft">${esc(goal.start)}</p>` : ''}
+  return `<li class="card"${d.forWhom(j.users.length ? d.who(j.users) : null)}>${d.several ? `<p class="labels">${d.labels(j.users)}</p>` : ''}<h3 tabindex="-1">${esc(goal?.text ?? j.title)}${alone ? '' : `: ${esc(j.title)}`}</h3>
+<p class="walked" hidden></p>${goal?.start ? `<p class="soft">${esc(goal.start)}</p>` : ''}
 <p class="does"><button type="button" class="main" data-walk="${j.index}"${j.ok ? '' : ' disabled'}>${esc(say.walkIt)}</button>
 <button type="button" data-guide="${j.index}"${way ? '' : ' disabled'}>${esc(say.showWay)}</button>
 <button type="button" data-path="${esc(j.steps.join('|'))}" aria-pressed="false">${esc(say.showPath)}</button></p>
@@ -211,11 +211,12 @@ export function dashboard(unmaze, results, current, { site = SERVED, since = nul
 <h1>${esc(app)}</h1><p class="purpose" dir="auto">${esc(brief?.purpose)}</p>
 <p class="soft">${esc(say.note)}${site.shared ? ` ${esc(say.copy)}` : ''}</p>
 ${many ? `<nav class="maps" aria-label="${esc(say.alternatives)}"><span>${esc(say.alternatives)}</span> ${unmaze.maps.map((m) => `<a href="${esc(site.map(m.name))}"${m === map ? ' aria-current="page"' : ''}>${esc(m.title)}${brief?.accepted === m.name ? ` (${esc(say.approved)})` : ''}</a>`).join(' ')}</nav>` : ''}
-<div id="unmaze-pending" class="card" data-asks="${esc(say.trying)}" hidden><p></p><p class="does"><button type="button" data-end="done">${esc(say.yes)}</button> <button type="button" data-end="gave-up">${esc(say.gotStuck)}</button> <button type="button" data-end="looked">${esc(say.onlyLooking)}</button></p></div>
+<div id="unmaze-pending" class="card" data-asks="${esc(say.trying)}" hidden><p tabindex="-1"></p><p class="does"><button type="button" data-end="done">${esc(say.yes)}</button> <button type="button" data-end="gave-up">${esc(say.gotStuck)}</button> <button type="button" data-end="looked">${esc(say.onlyLooking)}</button></p></div>
+<div id="unmaze-start" class="card" hidden><p></p><p class="does"><button type="button" class="main">${esc(say.walkIt)}</button> <button type="button" data-goals>${esc(say.seeGoals)}</button></p></div>
 ${since?.groups.length ? `<p><a href="/compare?map=${encodeURIComponent(map.name)}">${esc(fill(say.changed, { x: versionName(since.from) }))}</a></p>` : ''}
 <h2>${esc(say.map)}: ${esc(map.title)}</h2>${map.idea ? `<p>${esc(map.idea)}</p>` : ''}
 ${look.html}
-<h2>${esc(say.goals)}</h2><p>${esc(say.goalsAbout)} ${hint(say, say.walkingGoal, say.walkHint)}</p>
+<h2 id="unmaze-goals" tabindex="-1">${esc(say.goals)}</h2><p>${esc(say.goalsAbout)} ${hint(say, say.walkingGoal, say.walkHint)}</p>
 <ul class="goals cards">${a.journeys.map((j) => journeyItem(d, j, ways[j.index], alone(j))).join('') || `<li>${esc(say.noJourney)}</li>`}</ul><p id="more-goals" hidden><span></span> <button type="button" data-as="">${esc(say.all)}</button></p>
 ${undrawn.length ? `<h3>${esc(say.undrawn)}</h3><ul>${undrawn.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
 ${people.length ? `<h2>${esc(say.whom)}</h2><div class="cards">${people.map((u) => `<div class="card"><p class="labels">${d.labels([u.id])}</p><p>${esc(u.about)}</p></div>`).join('')}</div>` : ''}
@@ -241,7 +242,8 @@ ${docks(d)}`;
     shared: site.shared, app, map: map.name, about, say: inBrowser(say), ...look.state,
     ...(site.shared && { unmaze: forTelling(brief, map) }),
     people: Object.fromEntries(people.map((u) => [u.id, u.name])), first: several ? people[0].id : null,
-    journeys: map.journeys.map((j, i) => ({ goal: j.goal, title: [goalText(j), !alone(j) && j.title].filter(Boolean).join(': ') || j.title, situation: brief?.goals.find((g) => g.id === j.goal)?.start, start: j.steps[0], users: a.journeys[i].users, ways: ways[i] })),
+    journeys: map.journeys.map((j, i) => ({ id: `${j.goal} ${j.title}`, goal: j.goal, title: goalText(j) ?? j.title, // the name of the path can give it away
+       situation: brief?.goals.find((g) => g.id === j.goal)?.start, start: j.steps[0], users: a.journeys[i].users, ways: ways[i] })),
     words: agreed.filter((w) => w.meaning).map(({ word, meaning, of, pattern, icon }) => ({ word, pattern, icon: drawIcon({ word, pattern, icon }, { beside: word }), about: `${meaning}${of.length ? `${/[.!?]$/.test(meaning) ? '' : '.'} ${say.belongsTo}: ${of.join(', ')}.` : ''}` })),
     ...(draw && { draw: { ...draw, app, graphs: graphsOf(brief).map((id) => ({ id, name: say[`${id}Name`], asks: say[`${id}Asks`] })), under: [many && map.title, site.by].filter(Boolean).join(' · ') } }),
   }, { lang: say.lang, light: !!draw, script: draw ? 'images.js' : 'unmaze.js' });

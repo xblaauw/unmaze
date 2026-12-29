@@ -106,9 +106,9 @@
 
   /** The whole dashboard: which place is shown, as whom, and what is going on there. */
   function onDashboard() {
-    const over = $('#overview'), pages = $$('main > .page'), note = $('#unmaze-note'), toast = $('.toast'), walkDock = $('#unmaze-walk'), guideDock = $('#unmaze-guide'), pending = $('#unmaze-pending');
+    const over = $('#overview'), pages = $$('main > .page'), note = $('#unmaze-note'), toast = $('.toast'), walkDock = $('#unmaze-walk'), guideDock = $('#unmaze-guide'), pending = $('#unmaze-pending'), start = $('#unmaze-start');
     const ready = new WeakSet();
-    let via = null, scrolled = 0, guide = null, stepped = false, quiet = 0;
+    let via = null, scrolled = 0, guide = null, stepped = false, quiet = 0, after = null;
     document.documentElement.classList.add('js');
     try { history.scrollRestoration = 'manual'; } catch { /* then the browser does it its own way */ }
     // Start as the person who comes first: text for several people at once is hard to read. '' is a choice for everyone.
@@ -133,7 +133,27 @@
       const others = $$('.goals > .off', over).length, more = $('#more-goals');
       more.hidden = !others;
       if (others) $('span', more).textContent = fill(say.othersGoals, { n: others });
+      showStart();
     };
+    // Which goals were walked, and what was said at the end. The next one is always one button away.
+    const walked = () => recall('walked') ?? {};
+    const keyOf = (j) => `${C.map} ${j.id}`;
+    const nextUp = () => {
+      const own = C.journeys.filter((j) => Object.keys(j.ways).length && (!j.users.length || mine(j.users))), had = new Set(own.filter((j) => walked()[keyOf(j)]).map((j) => j.goal));
+      return { own, had, next: own.find((j) => !had.has(j.goal)) };
+    };
+    const showStart = () => {
+      $$('[data-walk]', over).forEach((b) => {
+        const said = walked()[keyOf(C.journeys[b.dataset.walk])], p = $('.walked', b.closest('.card'));
+        p.hidden = !said;
+        p.textContent = said ? fill(say.walked, { x: say[said] }) : '';
+      });
+      const { own, had, next } = nextUp();
+      start.hidden = !own.length || !!walk();
+      $('p', start).textContent = next ? fill(had.size ? say.nextGoal : say.startHere, { x: next.title }) : say.allWalked;
+      $('.main', start).hidden = !next;
+    };
+    const toGoals = () => { const h = $('#unmaze-goals'); h.scrollIntoView(); h.focus({ preventScroll: true }); };
     const become = (id) => { store.set('as', id); showAs(); graphs.become(); };
     $$('button[data-as]').filter((b) => !b.closest('.body')).forEach((b) => b.addEventListener('click', () => {
       become(b.dataset.as);
@@ -172,6 +192,7 @@
       const w = walk();
       walkDock.hidden = !w || !here;
       pending.hidden = !w || !!here;
+      document.documentElement.classList.toggle('walking', !!w);
       if (!w) return;
       $('strong', walkDock).textContent = fill(say.goal, { x: w.title });
       $('#unmaze-situation').textContent = w.situation ?? '';
@@ -203,9 +224,12 @@
         if (first || was) quietly({ type: 'overview', map: C.map, as: as() || undefined, back: back || undefined });
         graphs.enter(id);
         if (!first) scrollTo(0, was ? scrolled : 0);
+        if (!first && was && walk()) after = () => { pending.scrollIntoView({ block: 'center' }); $('p', pending).focus({ preventScroll: true }); };
       }
       via = null;
       showGuide();
+      after?.();
+      after = null;
     };
     /** Goes to a place. Where somebody is already, the address does not change, but it counts all the same. */
     const go = (id) => { if (here === id) arrive(id, false); else location.hash = placeOf(id); };
@@ -249,25 +273,38 @@
       const w = walk();
       try { await post({ type: 'walk-end', walk: w.id, map: w.map, goal: w.goal, page: here ?? undefined, outcome: b.dataset.end }); } catch { tell(say.notSaved); return; }
       store.set('walk', null);
-      if (here) go('overview'); else { showWalk(); showAs(); }
+      const said = { done: 'done', 'gave-up': 'stuck' }[b.dataset.end], card = $(`[data-walk="${w.journey}"]`, over)?.closest('.card');
+      if (said && card) store.set('walked', { ...walked(), [keyOf(C.journeys[w.journey])]: said });
+      // It was saved, and here is the goal it was about.
+      after = () => {
+        tell({ done: say.endDone, stuck: say.endStuck }[said] ?? say.saved);
+        if (!card) return;
+        card.scrollIntoView({ block: 'center' });
+        $('h3', card).focus({ preventScroll: true });
+      };
+      if (here) go('overview'); else { showWalk(); showAs(); after(); after = null; }
     }));
-    $$('[data-walk]', over).forEach((b) => b.addEventListener('click', async () => {
-      const journey = Number(b.dataset.walk), j = C.journeys[journey];
+    const startWalk = async (journey) => {
+      const j = C.journeys[journey];
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const who = j.users.includes(as()) ? as() : j.users[0] ?? null;
       try { await post({ type: 'walk-start', walk: id, map: C.map, goal: j.goal, journey, as: who }); } catch { tell(say.notSaved); return; }
       guide = null;
-      store.set('walk', { id, map: C.map, goal: j.goal, title: j.title, situation: j.situation });
+      store.set('walk', { id, map: C.map, goal: j.goal, journey, title: j.title, situation: j.situation });
       become(who ?? '');
       go(j.start);
-    }));
+    };
+    $$('[data-walk]', over).forEach((b) => b.addEventListener('click', () => startWalk(Number(b.dataset.walk))));
+    $('.main', start).addEventListener('click', () => { const { next } = nextUp(); if (next) startWalk(C.journeys.indexOf(next)); });
+    $('[data-goals]', start).addEventListener('click', toGoals);
+    $('.skip', over).addEventListener('click', toGoals);
     $$('[data-guide]', over).forEach((b) => b.addEventListener('click', () => startGuide(Number(b.dataset.guide))));
 
     const graphs = onOverview();
     onTold(walk);
-    const again = performance.getEntriesByType('navigation')[0]?.type === 'back_forward', start = at();
+    const again = performance.getEntriesByType('navigation')[0]?.type === 'back_forward', wanted = at();
     mark(location.hash || '#overview');
-    arrive(start, again);
+    arrive(wanted, again);
   }
 
   /** What is kept, at the side, while it happens. It is what the agent reads, but not during a walk: it says what the way was meant to be. */
@@ -285,7 +322,7 @@
       try {
         const { told, steps } = await get(), walking = !!walk();
         if (mine !== asked) return; // a later one is on its way
-        const order = steps.length ? `## Everything in order\n\n${steps.join('\n')}` : '';
+        const own = walking ? TELLING.ofThisWalk(steps) : steps, order = own.length ? `## Everything in order\n\n${own.join('\n')}` : '';
         text = walking ? order : [told, order].filter(Boolean).join('\n\n');
         $('[data-walking]', side).hidden = !walking;
         const low = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -294,6 +331,9 @@
       } catch { /* what was there stays */ }
       $('[data-copy]', side).disabled = !text;
     };
+    // Over the whole screen, nothing under it can be reached by accident.
+    const cover = () => { for (const el of document.body.children) if (el !== side && !el.matches('script, .toast')) el.inert = !side.hidden && innerWidth < 1000; };
+    addEventListener('resize', cover);
     const turn = (on) => {
       side.hidden = !on;
       document.body.classList.toggle('told', on);
@@ -322,8 +362,8 @@
       says.textContent = say.copyYourself;
       area.addEventListener('blur', () => area.remove());
     });
-    $('[data-clear]', side)?.addEventListener('click', () => { if (confirm(say.startOverSure)) { diary.write([]); store.set('walk', null); location.reload(); } });
-    turn(innerWidth >= 1000 && liked.get('told') !== 'shut');
+    $('[data-clear]', side)?.addEventListener('click', () => { if (confirm(say.startOverSure)) { diary.write([]); store.set('walk', null); store.set('walked', null); location.reload(); } });
+    turn(innerWidth >= 1000 && liked.get('told') === 'open');
   }
 
   /** The graphs, and what goes with them on the overview. Gives back what has to happen when somebody comes there, or looks as another person. */
@@ -347,7 +387,11 @@
     const goesForth = (line, l) => (line.dataset.links ? home(l.from) === home(behindLine(line)[0].from) : l.from === line.dataset.from);
 
     const showAs = () => {
-      $$('[data-for]', root).forEach((n) => n.classList.toggle('shut', !mine(n.dataset.for.split(' '))));
+      $$('[data-for]', root).forEach((n) => {
+        const shut = !mine(n.dataset.for.split(' '));
+        n.classList.toggle('shut', shut);
+        if (n.matches('.node')) { if (shut) n.setAttribute('tabindex', -1); else n.removeAttribute('tabindex'); } // the keyboard goes past what this person cannot open
+      });
       $$('.flow', root).forEach((f) => {
         const n = f.dataset.links.split(' ').filter((i) => mine(C.links[i].for) && there(C.links[i])).length;
         f.classList.toggle('none', !n);
@@ -408,8 +452,10 @@
     const tellOf = (title, body) => {
       behind.innerHTML = `<button type="button" class="shut-it" aria-label="${say.close}">×</button><h3>${title}</h3>${body}`;
       behind.hidden = false;
-      $('.shut-it', behind).addEventListener('click', () => choose(null));
+      $('.shut-it', behind).addEventListener('click', leave);
     };
+    /** Closes it, and goes back to what it was about. */
+    const leave = () => { const { el } = chosen; choose(null); el.focus({ preventScroll: true }); };
     const usable = () => links.filter((l) => !l.global && mine(l.for));
     const choose = (what) => {
       chosen = what;
@@ -483,9 +529,11 @@
       el.addEventListener('click', (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
+        const byKeyboard = el.matches(':focus-visible');
         choose(what);
+        if (byKeyboard) behind.focus({ preventScroll: true });
       });
-      if (el.tagName !== 'a') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(what); } });
+      if (el.tagName !== 'a') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(what); behind.focus({ preventScroll: true }); } });
     };
     $$('svg .node:not(.row)', root).forEach((n) => {
       const what = { el: n, page: n.dataset.page };
@@ -495,7 +543,15 @@
     $$('[data-view=groups] .box', root).forEach((b) => { near(b, { el: b, box: b }); click(b, { el: b, box: b }); });
     $$('[data-view=words] .box', root).forEach((b) => near(b, { el: b }));
     $$('.flow, .edge[data-both]', root).forEach((x) => { near(x, { el: x, line: x }); click(x, { el: x, line: x }); });
-    addEventListener('keydown', (e) => { if (e.key === 'Escape' && chosen) choose(null); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && chosen) { if (behind.contains(document.activeElement)) leave(); else choose(null); } });
+    // Not every browser brings a part of a drawing into sight when the keyboard comes to it, or knows how large a link in it is.
+    root.addEventListener('focusin', ({ target: el }) => {
+      if (!el.closest('svg') || !el.matches(':focus-visible')) return;
+      const { top, bottom, left, right } = ($(':scope > rect', el) ?? $$('text:not(.step)', el).find((t) => t.getClientRects().length) ?? el).getBoundingClientRect();
+      const high = bar.offsetHeight, low = (behind.hidden ? innerHeight : behind.getBoundingClientRect().top) - 20, map = el.closest('.map'), frame = map.getBoundingClientRect();
+      if (left < frame.left || right > frame.right) map.scrollLeft += (left + right - frame.left - frame.right) / 2;
+      if (top < high || bottom > low) scrollBy(0, (top + bottom - high - low) / 2);
+    });
 
     // The name of a tile that only has an icon.
     const tip = document.createElement('div');
@@ -545,7 +601,7 @@
     const again = () => { drawFocus(); if (chosen) choose(chosen); };
 
     // A drawing takes the width there is, as long as it can be read. After that it scrolls inside its frame.
-    const SMALLEST = V ? 0.6 : 0.75; // to compare, the whole picture counts more than each word in it
+    const SMALLEST = V ? 0.6 : 0.9; // to compare, the whole picture counts more than each word in it
     const slide = document.createElement('input');
     Object.assign(slide, { type: 'range', className: 'slide', min: 0, tabIndex: -1 });
     slide.setAttribute('aria-hidden', 'true'); // the frame itself scrolls with the arrow keys
@@ -819,6 +875,7 @@
         await post({ type: 'hand-back', map: C.map, approved, text: closing.value.trim() });
       } catch { alert(say.notSaved); return; }
       store.set('closing', null);
+      store.set('walked', null);
       waitForNext(approved ? say.isApproved : say.isBack);
     };
     $('#hand-back').addEventListener('click', () => handBack(false));

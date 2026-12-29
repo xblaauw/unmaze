@@ -355,13 +355,13 @@ function goalsView(m, a, brief, sees, person) {
   for (const j of a.journeys) if (!all.some((g) => g.id === j.goal)) all.push({ id: j.goal, text: j.title, users: j.users });
   const order = (g) => Math.min(...g.users.map((u) => brief?.users.findIndex((x) => x.id === u) ?? 0), 99);
   const sets = bundle([...all].sort((g, h) => order(g) - order(h) || g.users.length - h.users.length), (g) => g.users.join(' '));
-  const way = (j, several) => `<div class="way" data-way="${esc(j.steps.join('|'))}">${several ? `<p>${esc(j.title)}${j.users.length && j.users.length < all.find((g) => g.id === j.goal).users.length ? ` (${j.users.map(person).join(', ')})` : ''}</p>` : ''}${j.steps.map((id, i) => {
+  const way = (j, several) => `<div class="way" data-way="${esc(j.steps.join('|'))}">${several ? `<p>${esc(j.title)}${j.users.length && j.users.length < all.find((g) => g.id === j.goal).users.length ? ` (${j.users.map((u) => person(u)).join(', ')})` : ''}</p>` : ''}${j.steps.map((id, i) => {
     const said = i ? uniq(m.links.filter((l) => l.from === j.steps[i - 1] && l.to === id).map((l) => l.label)).join(' / ') : '';
     return `${i ? `<span class="then" title="${esc(said)}">→</span>` : ''}${m.pages.has(id) ? chip(m, m.pages.get(id)) : `<strong>${esc(fill(m.say.noSuch, { x: id }))}</strong>`}`;
   }).join('')}${j.ok ? '' : ` <em>${m.say.broken}</em>`}</div>`;
   const passed = new Set(map.journeys.flatMap((j) => j.steps));
   const left = [...m.pages.values()].filter((p) => !passed.has(p.id));
-  return `<div class="rows">${sets.map((gs) => `<h3>${gs[0].users.map(person).join(', ') || m.say.all}</h3>${gs.map((g) => {
+  return `<div class="rows">${sets.map((gs) => `<h3>${gs[0].users.map((u) => person(u)).join(', ') || m.say.all}</h3>${gs.map((g) => {
     const own = a.journeys.filter((j) => j.goal === g.id);
     return `<div class="goal" data-for="${esc(sees([g.users]).join(' '))}"><p>${esc(g.id)} <strong>${esc(g.text)}</strong></p><div>${own.map((j) => way(j, own.length > 1)).join('') || `<p>${m.say.noJourney}</p>`}</div></div>`;
   }).join('')}`).join('')}
@@ -391,9 +391,9 @@ export function views({ map, a, brief, agreed, sees, person, controls, site, say
   const shown = VIEWS.filter((id) => (!only || only.includes(id)) && (id !== 'words' || brief?.words.length)).map((id) => [id, say[`${id}Name`], say[`${id}Asks`], say[`${id}How`], say[`${id}More`]]);
   const legend = icons ? `<div class="legend" aria-label="${esc(say.iconsMean)}">${agreed.filter((w) => w.icon && [...m.pages.values()].some((p) => p.word === w)).map((w) => `<span>${drawIcon(w, { beside: w.word, size: 20 })}${esc(w.word)}</span>`).join('')}${uniq([...m.pages.values()].map((p) => p.kind)).filter(Boolean).sort((x, y) => Object.keys(KINDS).indexOf(x) - Object.keys(KINDS).indexOf(y)).map((k) => `<span>${mark(k)} ${esc(say[KINDS[k]])}</span>`).join('')}</div>` : '';
   const html = `<div id="views"><div class="tabs" role="tablist" aria-label="${esc(say.views)}">${shown.map(([id, name, asks], i) => `<button type="button" role="tab" id="tab-${id}" data-name="${speak('en')[`${id}Name`]}" aria-controls="view-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><strong>${esc(name)}</strong> <span>${esc(asks)}</span></button>`).join('')}</div>
-<p class="controls">${controls}${icons ? ` <label><input type="checkbox" id="icons-only"> ${esc(say.iconsOnly)}</label>` : ''} <span class="zoom" role="group" aria-label="${esc(say.size)}"><button type="button" data-zoom="-1" aria-label="${esc(say.smaller)}">−</button> <output>100%</output> <button type="button" data-zoom="1" aria-label="${esc(say.larger)}">+</button> <button type="button" data-zoom="fit" aria-pressed="true">${esc(say.fit)}</button></span></p>${legend}
+<p class="controls">${controls}${icons ? ` <label><input type="checkbox" id="icons-only"> ${esc(say.iconsOnly)}</label>` : ''} <span class="zoom" role="group" aria-label="${esc(say.size)}"><button type="button" data-zoom="-1" aria-label="${esc(say.smaller)}">−</button> <output>100%</output> <button type="button" data-zoom="1" aria-label="${esc(say.larger)}">+</button> <button type="button" data-zoom="fit" aria-pressed="true">${esc(say.fit)}</button></span></p>${legend}${only ? '' : `<button type="button" class="skip">${esc(say.skip)}</button>`}
 ${shown.map(([id, name, asks, how, more]) => `<div role="tabpanel" id="view-${id}" aria-labelledby="tab-${id}"><p><span class="asks">${esc(asks)}</span> ${esc(how)}${more ? ` ${hint(say, fill(say.theView, { x: name }), more)}` : ''}</p><div class="map">${drawn[id]()}</div></div>`).join('\n')}
-<div id="behind" role="region" aria-label="${esc(say.selected)}" aria-live="polite" hidden></div></div>`;
+<div id="behind" role="region" tabindex="-1" aria-label="${esc(say.selected)}" aria-live="polite" hidden></div></div>`;
   const state = {
     pages: Object.fromEntries([...m.pages.values()].map((p) => [p.id, { title: p.title, about: p.p.summary, for: p.for, chip: chip(m, p), nav: p.inNav }])),
     links: m.links.map(({ from, to, label, kind, global, in: where, for: f }) => ({ from, to, label, kind, global, in: where, for: f })),

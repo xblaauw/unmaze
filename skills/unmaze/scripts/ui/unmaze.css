@@ -4,6 +4,7 @@
 .light { color-scheme: light; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 68px; }
+.walking { scroll-padding-bottom: 170px; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--paper); color: var(--ink); overflow-wrap: break-word; }
 main { padding: 8px var(--pad) 140px; }
 h1 { font-size: 28px; line-height: 1.2; margin: 14px 0 8px; }
@@ -16,6 +17,9 @@ a { color: var(--main); }
 small { font-size: 14px; }
 :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 h1:focus { outline: none; }
+/* Only there for who comes by with the keyboard. */
+.skip { margin-bottom: 10px; }
+.skip:not(:focus) { margin: 0; position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 [hidden], .js .off { display: none !important; }
 section + section { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--faint); }
 .js section + section { margin-block: 0; padding: 0; border: 0; }
@@ -34,7 +38,9 @@ textarea, input:not([type]) { display: block; width: 100%; margin: 6px 0 12px; p
 .card > :last-child { margin-bottom: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; margin: 0 0 12px; padding: 0; list-style: none; }
 .cards > .card { margin: 0; }
-.closing { max-width: 640px; }
+.closing, #unmaze-start, #unmaze-pending { max-width: 640px; }
+#unmaze-start p:first-child { font-size: 18px; font-weight: 600; }
+.walked { font-weight: 600; }
 /* A colour for each person, everywhere the same. White is readable on all of them. */
 .who-0 { --who: #0b6b5d; } .who-1 { --who: #4650b4; } .who-2 { --who: #b0432c; } .who-3 { --who: #8a3a78; } .who-4 { --who: #7a5a00; }
 .who-5 { --who: #33607d; } .who-6 { --who: #3f6b1f; } .who-7 { --who: #a3245a; } .who-8 { --who: #5d4a3a; } .who-9 { --who: #5a5f66; }
@@ -86,6 +92,8 @@ details[open] > summary::before { content: "−"; }
 .as-one [data-who]::before, .as-one .for { display: none; }
 .here { outline: 3px solid var(--main); outline-offset: 3px; }
 .page .foot { margin-top: 36px; border-top: 1px solid var(--faint); font-size: 14px; color: var(--soft); }
+/* Where a page can be come to from says where the way goes. */
+.walking .page .foot { display: none; }
 .page .foot h2 { font-size: 14px; margin: 14px 0 4px; }
 #unmaze-note { max-width: 640px; margin: 24px auto 0; }
 
@@ -96,7 +104,8 @@ details[open] > summary::before { content: "−"; }
 .dock button:not(.main) { background: none; color: inherit; border-color: currentColor; }
 .dock .does { flex-wrap: nowrap; }
 .toast { position: fixed; left: 50%; bottom: 110px; z-index: 5; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--paper); box-shadow: 0 0 0 1px var(--paper); font-size: 15px; }
-.toast:empty { display: none; }
+/* Empty it is not seen, but it stays there: a screen reader only tells what changes in a place it knows. */
+.toast:empty { padding: 0; box-shadow: none; }
 .unmaze-over { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; padding: 24px; background: var(--paper); text-align: center; }
 
 /* What is kept, at the side: next to the page where there is room, and over it on a phone. */
@@ -157,13 +166,14 @@ details[open] > summary::before { content: "−"; }
 .node rect { fill: var(--card); stroke: var(--ink); }
 .node text { fill: var(--ink); font-size: 13.5px; }
 .head { fill: var(--ink); font-size: 12px; opacity: .75; }
-.node .tag { font-size: 11px; opacity: .75; }
-.small .node .tag { opacity: 1; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.node .tag { font-size: 11.5px; opacity: .75; }
+.small .node:not(.shut) .tag { opacity: 1; }
+.small .node .tag { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
 .node .step { fill: var(--main); font-size: 12px; font-weight: 700; }
 .node.problem rect { stroke-width: 2.5; }
-.edge.shut, .edge.shut.on, .chip.shut { opacity: .15; }
-/* A faded block still covers the lines behind it. */
-svg .node.shut > :not(rect), .box.shut > :not(rect) { opacity: .15; }
+.edge.shut, .edge.shut.on { opacity: .15; }
+/* What somebody cannot open is faded, but its name can still be read. A faded block still covers the lines behind it. */
+svg .node.shut > :not(rect), .box.shut > :not(rect), .chip.shut { opacity: .55; }
 .node.shut > rect, .box.shut > rect { stroke: var(--faint); }
 .edge.none { display: none; }
 .node.lost rect { stroke-dasharray: 5 4; }
@@ -173,18 +183,20 @@ svg .node.shut > :not(rect), .box.shut > :not(rect) { opacity: .15; }
 .edge.global { display: none; }
 .show-global .edge.global, .edge.global.on { display: inline; }
 .map svg { color: var(--ink); }
-.node:focus-visible, .box:focus-visible, .edge:focus-visible { outline: none; }
+svg .node:focus-visible, .box:focus-visible, .edge:focus-visible { outline: none; }
+.box .row:focus-visible text { font-weight: 700; text-decoration: underline; }
 .edge text { display: none; fill: var(--ink); font-size: 12px; paint-order: stroke; stroke: var(--paper); stroke-width: 5px; pointer-events: none; }
 .edge.on path { stroke: var(--main); }
 .edge.on:not(.flow) path { stroke-width: 2; }
 .edge.on text { display: inline; }
-.tracing .edge:not(.on), .tracing svg .node:not(.on):not(.shut) > :not(rect), .tracing .box:not(.on) > :not(rect) { opacity: .3; }
+.tracing .edge:not(.on) { opacity: .3; }
+.tracing svg .node:not(.on) > :not(rect), .tracing .box:not(.on) > :not(rect) { opacity: .55; }
 .tracing .node:not(.on) > rect, .tracing .box:not(.on) > rect { stroke: var(--faint); }
 marker path { fill: var(--line); }
 /* Icons and marks are paths too: the rules for lines are for the line itself. */
 .edge .reach { stroke: transparent; stroke-width: 14; stroke-dasharray: none; }
 .edge.on .reach { stroke: transparent; stroke-width: 14; }
-[data-view=network] .edge:not(.on) path:not(.reach) { stroke: color-mix(in srgb, var(--ink) 34%, var(--paper)); }
+[data-view=network] .edge:not(.on) path:not(.reach) { stroke: color-mix(in srgb, var(--ink) 52%, var(--paper)); }
 .edge[data-both], .flow, [data-view=groups] .box { cursor: pointer; }
 .flow circle { fill: var(--card); stroke: var(--faint); }
 .edge.flow text, .edge.named text { display: inline; }
@@ -210,13 +222,13 @@ marker path { fill: var(--line); }
 .icons-only .way .chip.drawn .name, .icons-only .focus li .chip.drawn .name { display: none; }
 .icons-only .way .chip.drawn .mark, .icons-only .focus li .chip.drawn .mark { display: block; }
 .way { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
-.way > p { flex-basis: 100%; margin: 0; font-size: 14px; }
+.way > p { flex-basis: 100%; max-width: none; margin: 0; font-size: 14px; }
 .way.on .chip { border-color: var(--main); }
-.tracing .way[data-way]:not(.on) { opacity: .3; }
+.tracing .way[data-way]:not(.on) { opacity: .55; }
 .rows h3 { margin: 24px 0 0; font-size: 15px; }
 .goal { display: grid; grid-template-columns: minmax(180px, 26ch) 1fr; gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--faint); }
 .goal > p { margin: 4px 0; font-size: 14px; }
-.goal.shut { opacity: .3; }
+.goal.shut { opacity: .55; }
 .goal.shut .chip { opacity: 1; }
 
 .focus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px) minmax(0, 1fr); gap: 0; max-width: 1240px; padding-bottom: 20px; }
