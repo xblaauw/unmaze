@@ -34,7 +34,7 @@ What you get is a folder `unmaze/` in your project, with a folder for each app, 
 2. **From the ground up.** Why, people, things, life, jobs: one at a time, each with its own yes.
 3. **The brief.** Requirements, words with their icons, and goals that can be checked.
 4. **The map.** The whole brief, as plain linked pages.
-5. **Improve.** Agents who have never seen it try to find their way, and the weakest place is fixed.
+5. **Improve.** Agents who have never seen it try to find their way, and the weakest place is fixed. If you want, a few of them live through some workdays in it, and say what they miss.
 6. **The walk.** You try it in the browser and leave notes.
 7. **Align.** Each problem is fixed in the layer it comes from.
 8. **Hand over.** To a design skill, then the build.

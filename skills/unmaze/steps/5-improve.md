@@ -40,6 +40,9 @@ Once agreed, the goals are fixed. Never change a goal to make a map pass.
 | Another link looks better | link test |
 | They think they are done, but are not | rehearsal |
 | Each step is clear, but the whole is not | rehearsal |
+| The page does not start with what this person comes for | thinking aloud |
+| Something nobody wrote a goal for: many at once, a wrong number, somebody who is ill | workdays |
+| After days of use they still have wrong how it is put together | workdays |
 | It is the wrong app, the wrong goal, or it asks too much of people | only real people |
 | Looks, speed, forms, trust | not visible in a map |
 
@@ -82,6 +85,13 @@ Several unrelated fixes from `check` can go in at once. For fixes that need agen
 **Do not write for the test.** A link that repeats the words of the goal will always win with agents, and may mean nothing to people. `versus` warns about it. Name the thing behind the link instead.
 
 Leave only the winning map in `maps/`. Record each round in `log.md`: what went wrong, what you changed, the counts, and whether you kept it.
+
+## Beyond the goals
+
+The tests above only find what is in a goal. When the map holds, go on with [workdays.md](../reference/workdays.md):
+
+- **Thinking aloud.** An agent looks at one page as one person, without a goal, and says what it wants to see first. Do this for Home of each user type before the user walks.
+- **Workdays.** An agent is one person for some days, learns the app, and then says what is in the wrong place and what it misses. Offer it when the user doubts the structure, or before they approve a larger app. It takes more agents, so ask first.
 
 ## What stays with the user
 

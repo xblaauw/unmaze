@@ -15,6 +15,7 @@ What the tool measures, where the idea comes from, and how much to trust it. Mos
 | Does it say that it worked, does the link fit the goal | The questions of the [cognitive walkthrough](https://en.wikipedia.org/wiki/Cognitive_walkthrough) | An established method. The exact rules are ours |
 | Look-alike and vague links | Common advice on information architecture ([Nielsen Norman Group](https://www.nngroup.com/articles/top-10-ia-mistakes/)) | Expert opinion, so only a warning |
 | Small changes, tested one by one, with the user deciding | Improving sites with few changes ([Chen & Ryu](https://doi.org/10.1109/TKDE.2011.238)); in one agent-driven design loop, some areas got worse ([AUI](https://arxiv.org/abs/2511.15567)) | Reasoning from these. The loop itself has not been tested with people |
+| Thinking aloud and workdays by agents | Our own, from use on one app. Agents found gaps that the goals had missed, and also wished for things that were already there | Weak. Not compared with people |
 
 ## Left out
 

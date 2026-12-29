@@ -10,6 +10,8 @@ Ask about the one or two forks that change the most, then draw the version that 
 
 Draw an alternative only when the user asks for one, or cannot answer without seeing it. Then draw just the part that differs, for the same goals, and tell them that the two maps are alternatives for the same thing. Never show more than two.
 
+**Start each page with what people come for every day.** For each user type, ask what they deal with daily, and put that at the top, first of all on Home. What only happens sometimes, such as messages, exceptions and explanations, goes below it. More than about seven buttons on a page stand in groups, each under a heading that names what they are about. Two buttons that do nearly the same become one. A message that something worked stays where people see it right away.
+
 **Start from what people expect.** Read [reference/conventions.md](../reference/conventions.md) and apply it without asking: every list has its item pages, every item leads back to its list, and related things link to each other. Depart from it only for a reason you can give.
 
 With more than one user type, read [reference/growth.md](../reference/growth.md) first. It explains how to give each type what it needs without splitting the app into several.
