@@ -168,7 +168,7 @@ function pageSection(d, p, number) {
 
 /** What is kept at the bottom of the screen: a goal that somebody walks alone, the way that is shown, and what just happened. */
 const docks = ({ say, site }) => `${site.shared ? '' : `<form id="unmaze-note" class="card" hidden><label for="unmaze-text">${esc(say.noteOn)}</label> ${hint(say, say.notes, say.notesHint)}<input id="unmaze-text" autocomplete="off"><p class="does"><button name="kind" value="note">${esc(say.addNote)}</button> <button name="kind" value="missing">${esc(say.missing)}</button></p></form>`}</main>
-<div class="dock" id="unmaze-walk" hidden><div><p><strong></strong> <span id="unmaze-situation"></span></p><p class="does"><button type="button" class="main" data-end="done">${esc(say.done)}</button> <button type="button" data-end="gave-up">${esc(say.stuck)}</button> ${hint(say, say.thisGoal, say.goalHint)}</p></div></div>
+<div class="dock" id="unmaze-walk" hidden><div><p><strong></strong> <span id="unmaze-situation"></span></p><p class="does"><button type="button" data-end="done">${esc(say.done)}</button> <button type="button" data-end="gave-up">${esc(say.stuck)}</button> ${hint(say, say.thisGoal, say.goalHint)}</p></div></div>
 <div class="dock" id="unmaze-guide" hidden><div><p aria-live="polite"></p><p class="does"><button type="button" data-stop>${esc(say.stop)}</button> <button type="button" class="main" data-next>${esc(say.next)}</button></p></div></div>
 <output class="toast" role="status"></output>`;
 
@@ -195,7 +195,7 @@ export function dashboard(unmaze, results, current, { site = SERVED, since = nul
 <h1>${esc(app)}</h1><p class="purpose" dir="auto">${esc(brief?.purpose)}</p>
 <p class="soft">${esc(say.note)}${site.shared ? ` ${esc(say.copy)}` : ''}</p>
 ${many ? `<nav class="maps" aria-label="${esc(say.alternatives)}"><span>${esc(say.alternatives)}</span> ${unmaze.maps.map((m) => `<a href="${esc(site.map(m.name))}"${m === map ? ' aria-current="page"' : ''}>${esc(m.title)}${brief?.accepted === m.name ? ` (${esc(say.approved)})` : ''}</a>`).join(' ')}</nav>` : ''}
-<div id="unmaze-pending" class="card" data-asks="${esc(say.trying)}" hidden><p></p><p class="does"><button type="button" class="main" data-end="done">${esc(say.yes)}</button> <button type="button" data-end="gave-up">${esc(say.gotStuck)}</button> <button type="button" data-end="looked">${esc(say.onlyLooking)}</button></p></div>
+<div id="unmaze-pending" class="card" data-asks="${esc(say.trying)}" hidden><p></p><p class="does"><button type="button" data-end="done">${esc(say.yes)}</button> <button type="button" data-end="gave-up">${esc(say.gotStuck)}</button> <button type="button" data-end="looked">${esc(say.onlyLooking)}</button></p></div>
 ${since?.groups.length ? `<p><a href="/compare?map=${encodeURIComponent(map.name)}">${esc(fill(say.changed, { x: versionName(since.from) }))}</a></p>` : ''}
 <h2>${esc(say.map)}: ${esc(map.title)}</h2>${map.idea ? `<p>${esc(map.idea)}</p>` : ''}
 ${look.html}
