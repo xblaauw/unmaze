@@ -99,6 +99,21 @@ details[open] > summary::before { content: "−"; }
 .toast:empty { display: none; }
 .unmaze-over { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; padding: 24px; background: var(--paper); text-align: center; }
 
+/* What is kept, at the side: next to the page where there is room, and over it on a phone. */
+#unmaze-told-open { flex: none; margin-left: auto; min-height: 40px; font-size: 15px; font-weight: 500; }
+#unmaze-told { position: fixed; inset: 0 0 0 auto; z-index: 6; width: 400px; display: flex; flex-direction: column; padding: 12px 18px; border-left: 1px solid var(--line); background: var(--card); font-size: 14px; }
+#unmaze-told h2 { margin: 0 0 8px; font-size: 17px; }
+#unmaze-told p { margin: 0 0 8px; }
+#unmaze-told .told-top { display: flex; justify-content: space-between; gap: 12px; }
+#unmaze-told .shut-it { flex: none; float: none; }
+#unmaze-told pre { flex: 1; min-height: 0; overflow: auto; margin: 0 0 8px; padding: 10px; border: 1px solid var(--faint); border-radius: 10px; background: var(--paper); font: 12.5px/1.5 ui-monospace, "SF Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+@media (min-width: 1000px) {
+  .told { padding-right: 400px; }
+  .told .dock { right: 400px; }
+  .told .toast { left: calc(50% - 200px); max-width: calc(100vw - 432px); }
+}
+@media (max-width: 999px) { #unmaze-told { width: 100%; border: 0; } }
+
 .hint button { min-height: 0; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: inherit; font-size: 12px; line-height: 1; cursor: help; }
 .hint [role=tooltip] { display: none; position: fixed; z-index: 6; width: max-content; max-width: min(44ch, calc(100vw - 16px)); padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 400; line-height: 1.45; }
 .hint.open [role=tooltip] { display: block; }

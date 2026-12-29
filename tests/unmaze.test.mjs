@@ -323,19 +323,20 @@ test('a shared zip can be looked at without a server, and opened to go on with',
   assert.deepEqual([...files.keys()].filter((f) => /rehearsals|feedback|jsonl/.test(f)), []);
   for (const [file, html] of files) {
     if (!file.endsWith('.html') || file.startsWith('unmaze/')) continue;
-    assert.doesNotMatch(html, /(?:href|src)="\/|id="hand-back"|id="unmaze-note"/, `${file} needs a server`);
+    assert.doesNotMatch(html, /(?:href|src)="\/|id="hand-back"/, `${file} needs a server`);
+    assert.match(html, /id="unmaze-note"[\s\S]*id="unmaze-told"/, `${file} takes notes, to copy`);
     for (const [, to] of html.matchAll(/(?:href|src)="([^"#:]+)"/g)) assert.ok(files.has(posix.join(posix.dirname(file), decodeURIComponent(to))), `${file} leads to ${to}`);
   }
-  assert.match(files.get('README.txt'), /open-me\.html[\s\S]*\/unmaze unmaze-tool-library-work\.zip[\s\S]*leave a note on every page/);
-  assert.match(files.get('open-me.html'), /Here you can only look\. Open the same zip in a coding agent/);
+  assert.match(files.get('README.txt'), /open-me\.html[\s\S]*\/unmaze unmaze-tool-library-work\.zip[\s\S]*approve the map/);
+  assert.match(files.get('README.txt'), /not sent anywhere[\s\S]*choose Copy/);
 
   const there = fresh();
   const opened = run(there, 'open', zip);
   assert.equal(opened.status, 0, opened.stderr);
-  assert.match(opened.stdout, /leave a note on every page[\s\S]*offer to start walk now[\s\S]*Step 5:/);
+  assert.match(opened.stdout, /the notes and steps then come to you by themselves[\s\S]*offer to start it now[\s\S]*Step 5:/);
   const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs'), { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs'), { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
   const again = readUnmaze(join(there, 'tool-library', 'now'));
-  assert.match(dashboard(again, analyseAll(again), 'desk'), /id="unmaze-note"/, 'what was left out to look at is back once it is opened');
+  assert.match(dashboard(again, analyseAll(again), 'desk'), /id="unmaze-note"/, 'and so does what is opened');
   const sources = (d) => readdirSync(d, { recursive: true }).map(String).filter((f) => /\.(html|md)$/.test(f)).sort();
   const now = join(there, 'tool-library', 'now');
   assert.deepEqual(sources(now), sources(dir));
@@ -415,7 +416,7 @@ test('a zip of the kind result can be gone on with, and holds nothing that was s
   cpSync(zip, renamed);
   const opened = run(there, 'open', renamed), now = join(there, 'tool-library', 'now');
   assert.equal(opened.status, 0, opened.stderr);
-  assert.match(opened.stdout, /offer to start walk now/);
+  assert.match(opened.stdout, /offer to start it now/);
   assert.equal(readFileSync(join(now, 'maps', 'desk', 'loan.html'), 'utf8'), readFileSync(join(dir, 'maps', 'desk', 'loan.html'), 'utf8'));
   assert.ok(!existsSync(join(now, 'log.md')) && !existsSync(join(now, 'idea.md')));
   const before = join(project, 'before.zip');
@@ -1319,4 +1320,40 @@ test('a walk says when the page is open, once, and when nobody opens it', async 
   assert.deepEqual(two.said, ['quiet']);
   await two.tell();
   assert.deepEqual(two.said, ['quiet', 'open'], 'later is fine too');
+});
+
+test('the page tells who walks the same as the agent reads, and names nothing of this computer', async (t) => {
+  const { startServer } = await import('../skills/unmaze/scripts/lib/server.mjs');
+  const { report, readEvents } = await import('../skills/unmaze/scripts/lib/report.mjs');
+  const { viewable } = await import('../skills/unmaze/scripts/lib/share.mjs');
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { baseOf } = await import('../skills/unmaze/scripts/lib/versions.mjs');
+  const { root, dir } = decided();
+  assert.equal(run(root, 'keep', 'Loans "first"').status, 0);
+  const s = await startServer(dir, { port: 0 }), at = `http://127.0.0.1:${s.server.address().port}`, base = baseOf(dir);
+  t.after(() => s.server.close());
+  const told = async () => (await fetch(`${at}/_unmaze/told`)).json();
+  assert.deepEqual(await told(), { told: '', steps: [] });
+  const events = [{ type: 'walk-start', walk: 'w', map: 'desk', goal: 'G1', journey: 0, as: 'volunteer' }, { type: 'visit', map: 'desk', page: 'index.html', walk: 'w' },
+    { type: 'visit', map: 'desk', page: 'loan.html', walk: 'w', via: 'Open loan that is due today', from: 'index.html' }, { type: 'note', kind: 'note', map: 'desk', page: 'loan.html', text: 'Which drill?' }, { type: 'walk-end', walk: 'w', map: 'desk', goal: 'G1', outcome: 'gave-up' }];
+  for (const e of events) assert.equal((await fetch(`${at}/_unmaze/event`, { method: 'POST', headers: { origin: at }, body: JSON.stringify(e) })).status, 200);
+  const live = await told();
+  assert.equal(live.told, report(readUnmaze(dir), s.file, 'Not handed back yet.'));
+  assert.match(live.told, /Not handed back yet\. Do not treat any map as approved/);
+  assert.match(live.steps.join('\n'), /started G1[\s\S]*clicked "Open loan[\s\S]*Which drill\?[\s\S]*gave-up/);
+
+  // The same in a file that nobody serves, with only what is in that file.
+  const html = viewable(base.dir, { about: { number: base.n, title: base.title, id: base.uid } })[0][1];
+  const { runInNewContext } = await import('node:vm'), scripts = [...html.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g)].map((m) => m[1]), window = {};
+  runInNewContext(scripts[0], { window });
+  const state = window.UNMAZE, code = scripts[1].slice(0, scripts[1].indexOf('// Runs in the dashboard'));
+  const TELLING = runInNewContext(`${code};TELLING`, {});
+  const mine = TELLING.tell(state.unmaze, readEvents(s.file), { open: 'Not handed back yet.' }), plain = (x) => x.replace(/^(Walked by .*|\d+ events over .*)$/gm, '').replace(/\n+/g, '\n');
+  assert.equal(plain(mine), plain(live.told));
+  assert.ok(state.about.includes(base.uid) && state.about.includes('Loans "first"'));
+  assert.doesNotMatch(JSON.stringify(state.unmaze), /Somebody stands in front|Tools go missing/, 'only what it takes');
+  const text = TELLING.message('Tool library', state.about, live.told);
+  assert.match(text, /^# A walk in Unmaze: Tool library\n\nVersion 004 [\s\S]*Which drill\?[\s\S]*npx skills add xblaauw\/unmaze$/);
+  assert.ok(!text.includes(root) && !/Raw:|events\.jsonl/.test(text), 'no folder of this computer');
+  assert.match(readFileSync(join(skill, 'scripts/lib/telling.mjs'), 'utf8'), /^(?![\s\S]*^import )/, 'it runs in a page');
 });

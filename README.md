@@ -47,7 +47,7 @@ Step 5 works best when your agent can start subagents. Without them, the skill s
 
 Ask your agent to share the map. It makes one zip that you can send to anybody:
 
-- **To look at:** unzip it and double-click `open-me.html`. It is the same dashboard that you see yourself: the graphs, every page, and goals to walk or to be shown the way of. No installation, no server, no internet. It also works on a phone.
+- **To look at:** unzip it and double-click `open-me.html`. It is the same dashboard that you see yourself: the graphs, every page, and goals to walk or to be shown the way of. No installation, no server, no internet. It also works on a phone. Whoever walks it can leave notes, open "Kept" at the top, copy, and paste the result in any chat or mail. Your agent knows which version it is about.
 - **To go on with:** in an agent that has this skill, `/unmaze unmaze-tools-work-003-kim.zip`. It picks up where you were.
 
 The zip also holds the graphs as pictures, in `images/`: clicks, network, groups and words, each whole and sharp enough to zoom in on. They are kept with the version they are of, and you can ask for them without sharing anything. Your own browser draws them and opens for a moment. Nothing is installed or sent.
@@ -68,7 +68,7 @@ It does not design how things look, choose technology or write app code. It is n
 
 ## Privacy
 
-Everything stays on your computer. `walk` serves the map on localhost only, unless your agent names one other address where you open it, and writes your clicks and notes to `walks/` in the folder of the app, in `unmaze/`. Look at that folder before you publish a project. Nothing is sent when you share: you get a file, and decide yourself who receives it.
+Everything stays on your computer. `walk` serves the map on localhost only, unless your agent names one other address where you open it, and writes your clicks and notes to `walks/` in the folder of the app, in `unmaze/`. Look at that folder before you publish a project. The page shows what is kept while you walk. In a shared file it stays in the browser of who walks, until they copy it themselves. Nothing is sent when you share: you get a file, and decide yourself who receives it.
 
 ## Development
 

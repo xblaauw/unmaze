@@ -9,7 +9,7 @@ import { imagesIn } from './images.mjs';
 import { dashboard, firstMap } from './render.mjs';
 import { dayIn, fill, speak } from './speak.mjs';
 import { aboutApp, collectTalks, filesBelow, talkPages } from './talks.mjs';
-import { baseOf, notKept, versionName, versionsOf } from './versions.mjs';
+import { aboutLine, baseOf, notKept, versionName, versionsOf } from './versions.mjs';
 import { TYPES, isBinary, readZip, writeZip, wrong } from './zip.mjs';
 
 export const FORMAT = 2; // 2 can hold everything; what is made to go on with is still 1
@@ -36,7 +36,7 @@ In a coding agent that has the skill Unmaze, from the folder of your project:
 
 or ask in your own words: "Use unmaze to go on with ${file}." Give it the zip as it is. The agent reads where the work stands and goes on from there.
 
-Then everything works: ask it to start the walk, and you can leave a note on every page, and what you walk is saved. In ${START} that is left out, because it is only to look at.
+There you can also approve the map or hand it back, and the agent reads your notes by itself.
 
 The skill is free, and installs with
 
@@ -60,7 +60,7 @@ LOOK AT IT
 1. Unzip the whole file.
 2. Open ${START} with a double-click.
 
-It opens in your browser. Nothing to install, no internet needed. What you click is not sent or saved anywhere, so tell the person who gave you this what you think.
+It opens in your browser. Nothing to install, no internet needed. Walk a goal, and leave a note on any page. What you do stays in your browser, and is not sent anywhere. To give it to the person who gave you this: open "Kept" at the top, choose Copy, and paste it in a message.
 ${goOn(file)}
 
 WHAT IS IN IT
@@ -86,11 +86,11 @@ export function byLine(brief, about, author, when) {
 }
 
 /** The copy to look at, of any unmaze folder: [path, text] pairs. It is the dashboard as `walk` serves it, one file for each map, with open-me.html on top. */
-export function viewable(dir, { kind = 'result', by = '', goOn = false } = {}) {
+export function viewable(dir, { kind = 'result', by = '', goOn = false, about = null } = {}) {
   const unmaze = readUnmaze(dir), first = firstMap(unmaze)?.name, results = analyseAll(unmaze);
   const file = (map, up = '') => {
     const at = (name) => (name === first ? `${up}${START}` : `${up}other-maps/${encodeURIComponent(name)}.html`);
-    return dashboard(unmaze, results, map, { site: { shared: true, by, goOn, talks: kind === 'everything' ? `${up}talks/index.html` : null, map: at } });
+    return dashboard(unmaze, results, map, { about: about?.id ? aboutLine(about) : null, site: { shared: true, by, goOn, talks: kind === 'everything' ? `${up}talks/index.html` : null, map: at } });
   };
   return [[START, file(first)], ...unmaze.maps.filter((m) => m.name !== first).map((m) => [`other-maps/${m.name}.html`, file(m.name, '../')])];
 }
@@ -168,7 +168,7 @@ export function pack(dir, file, { kind = 'work', without = [], talks: given = []
   const sources = app ? [] : sourcesOf(dir, kind === 'result' ? ['idea', 'log'] : without);
   const own = (app ? sourcesOf(join(app, 'now')) : sources).filter(([f]) => OWN_WORDS.includes(f));
   const all = kind === 'everything' ? addAll(app ? join(app, 'now') : dir, given) : null;
-  const [start, ...look] = viewable(dir, { kind, goOn: true, by: byLine(brief, about, author, when) });
+  const [start, ...look] = viewable(dir, { kind, goOn: true, about, by: byLine(brief, about, author, when) });
   const files = [start, ['README.txt', readme(brief.name || 'Unmaze', file, date, kind, own.map(([f]) => f), by, app, maps.length > 1, pictures.files.length)], ...look, ...pictures.files];
   const { whole, ...ids } = about ?? {};
   files.push(['unmaze.json', `${JSON.stringify({ format: all ? 2 : 1, skill: 'unmaze', kind, ...(author && { author }), version: version(), made: date, step: nextStep(dir).step, ...ids, ...(author && { author }) }, null, 2)}\n`]);

@@ -3,23 +3,12 @@
 import { withGroup } from './findings.mjs';
 import { goalFindings } from './goals.mjs';
 import { findIcons, hasIcon } from './icons.mjs';
+import { access, actionsOf, goalsOf } from './telling.mjs';
 import { agreedWords, pattern, says, withoutLonger, wordOfId, wordsIn } from './words.mjs';
 
-const uniq = (a) => [...new Set(a)];
+export { access, actionsOf, goalsOf };
 
-/**
- * Who can open what. No list means everyone. A user type that is a kind of another one
- * (data-is) can open whatever that one can, so a new subset needs no relabelling.
- */
-export function access(brief) {
-  const byId = new Map((brief?.users ?? []).map((u) => [u.id, u]));
-  const kinds = new Map([...byId.keys()].map((id) => {
-    const set = new Set();
-    for (let at = id; at && !set.has(at); at = byId.get(at)?.is) set.add(at);
-    return [id, set];
-  }));
-  return (list, user) => !list?.length || list.some((x) => x === user || kinds.get(user)?.has(x));
-}
+const uniq = (a) => [...new Set(a)];
 
 /** Links between pages, as seen by all of the given users. */
 export function adjacency(map, users = [], open = access(null)) {
@@ -66,18 +55,6 @@ export function routes(adj, from, to, maxClicks, limit = 200, budget = 50000) {
   return { found: found.sort((a, b) => a.length - b.length), capped };
 }
 
-/** The steps of a journey that do something. Arriving at the last page without them is not finishing. */
-export function actionsOf(map, steps) {
-  const pages = new Map(map.pages.map((p) => [p.id, p]));
-  const out = [];
-  for (let i = 0; i + 1 < steps.length; i++) {
-    const links = (pages.get(steps[i])?.links ?? []).filter((l) => l.to === steps[i + 1]);
-    const acts = links.filter((l) => l.kind === 'action');
-    if (acts.length && !links.some((l) => l.kind === 'go')) out.push({ at: i, from: steps[i], to: steps[i + 1], labels: uniq(acts.map((l) => l.label)) });
-  }
-  return out;
-}
-
 /** Splits a journey at its actions: the stretches between them can go any way, the actions must happen. */
 function stretches(steps, actions) {
   const out = [];
@@ -112,7 +89,6 @@ function otherJourneys(adj, steps, actions, maxClicks, limit = 200) {
 }
 
 /** A map may cover only some goals. Then the rest of the brief is not its concern. */
-export const goalsOf = (map, brief) => (brief?.goals ?? []).filter((g) => !map.slice?.length || map.slice.includes(g.id));
 
 export const STEPS = ['why', 'people', 'things', 'life', 'jobs'];
 

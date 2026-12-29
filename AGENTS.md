@@ -32,6 +32,7 @@ Never make a test weaker to get it to pass. A change in what the tool does comes
 - **One source for the dashboard.** What `walk` serves and what `share` writes is the same document, and the pictures are drawn from it.
 - **A walk is a test without help.** Being shown the way is not a walk, and is not recorded as one.
 - **Sharing says what goes along.** `result` holds the brief and the maps, and no idea, log, walks or conversations. `work` holds no walks or conversations. `author.txt` never goes along.
+- **Who walks sees what is kept.** The page shows the text that the agent reads: both come from `lib/telling.mjs`, which imports nothing so that it runs in the page too. During a walk it shows only the steps, since the rest gives the way away. What is copied names no folder of the computer.
 - **A browser is optional.** Without one, everything but the pictures works, and the tool says that they are missing.
 
 ## Words

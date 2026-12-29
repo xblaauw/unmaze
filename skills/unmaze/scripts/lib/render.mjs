@@ -17,11 +17,13 @@ const SERVED = { shared: false, map: (name) => `/?map=${encodeURIComponent(name)
 const place = (id) => `#${encodeURIComponent(id)}`;
 const json = (x) => JSON.stringify(x).replace(/</g, '\\u003c');
 const ui = (name) => readFileSync(new URL(`../ui/${name}`, import.meta.url), 'utf8');
+/** The code that tells what a walk was, for a page that no agent listens to. */
+const telling = () => `const TELLING=(()=>{${readFileSync(new URL('./telling.mjs', import.meta.url), 'utf8').replace(/^export /gm, '')}\nreturn{message,tell,timeline}})();`;
 const list = (s) => (s ?? '').split(/[\s,]+/).filter(Boolean);
 const textOf = (n) => (typeof n === 'string' ? n : n.children.map(textOf).join(''));
 
 /** One whole document, with its style, script and data inside. `title` and `body` are HTML already. */
-const shell = (title, body, state, { lang = 'en', kind = '', light = false, script = 'unmaze.js' } = {}) => `<!doctype html><html lang="${lang}"${light ? ' class="light"' : ''}><head><meta charset="utf-8">${state.shared ? policy.replace("connect-src 'self'; ", '') : policy}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="icon" href="data:,"><style nonce="${nonce}">${ui('unmaze.css')}</style></head><body${kind && ` class="${kind}"`}>${body}<script nonce="${nonce}">window.UNMAZE=${json(state)}</script><script nonce="${nonce}">${ui(script)}</script></body></html>`;
+const shell = (title, body, state, { lang = 'en', kind = '', light = false, script = 'unmaze.js' } = {}) => `<!doctype html><html lang="${lang}"${light ? ' class="light"' : ''}><head><meta charset="utf-8">${state.shared ? policy.replace("connect-src 'self'; ", '') : policy}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="icon" href="data:,"><style nonce="${nonce}">${ui('unmaze.css')}</style></head><body${kind && ` class="${kind}"`}>${body}<script nonce="${nonce}">window.UNMAZE=${json(state)}</script><script nonce="${nonce}">${script === 'unmaze.js' ? telling() : ''}${ui(script)}</script></body></html>`;
 
 const fold = (title, body) => `<details class="fold"><summary>${title}</summary>${body}</details>`;
 const scroll = (table) => `<div class="scroll">${table}</div>`;
@@ -166,8 +168,22 @@ function pageSection(d, p, number) {
 <div class="foot">${p.unsure ? `<p><strong>${esc(say.notSure)}</strong> ${esc(p.unsure)}</p>` : ''}<h2>${esc(say.comesFrom)}</h2>${from.length || inNav ? `<ul>${from.map(({ q, l }) => `<li>${link(q)} ${esc(fill(say.byLink, { x: l.label }))}${l.when ? ` (${esc(l.when)})` : ''}</li>`).join('')}${inNav ? `<li>${esc(say.menu)}</li>` : ''}</ul>` : `<p>${esc(nothing)}</p>`}${caps.length ? `<h2>${esc(say.canDo)}</h2><ul>${caps.map((c) => `<li>${esc(c.id)} ${esc(c.text)}</li>`).join('')}</ul>` : ''}</div></section>`;
 }
 
+/** As much of the brief and this map as it takes to tell what a walk was. What the page does not show anywhere is not in it. */
+const forTelling = (brief, map) => ({
+  brief: brief && { users: brief.users.map(({ id, name, is }) => ({ id, name, is })), goals: brief.goals.map(({ id, text, done, needs, users }) => ({ id, text, done, needs, users })) },
+  maps: [{
+    name: map.name, slice: map.slice, journeys: map.journeys.map(({ goal, title, steps, users }) => ({ goal, title, steps, users })),
+    pages: map.pages.map(({ id, title, users, shows, links }) => ({ id, title, users, shows: shows.map((s) => ({ ids: s.ids, users: s.users })), links: links.filter((l) => !l.external && map.pages.some((p) => p.id === l.to)).map(({ to, label, kind, does, users: who }) => ({ to, label, kind, does, users: who })) })),
+  }],
+});
+
 /** What is kept at the bottom of the screen: a goal that somebody walks alone, the way that is shown, and what just happened. */
-const docks = ({ say, site }) => `${site.shared ? '' : `<form id="unmaze-note" class="card" hidden><label for="unmaze-text">${esc(say.noteOn)}</label> ${hint(say, say.notes, say.notesHint)}<input id="unmaze-text" autocomplete="off"><p class="does"><button name="kind" value="note">${esc(say.addNote)}</button> <button name="kind" value="missing">${esc(say.missing)}</button></p></form>`}</main>
+const docks = ({ say, site }) => `<form id="unmaze-note" class="card" hidden><label for="unmaze-text">${esc(say.noteOn)}</label> ${hint(say, say.notes, say.notesHint)}<input id="unmaze-text" autocomplete="off"><p class="does"><button name="kind" value="note">${esc(say.addNote)}</button> <button name="kind" value="missing">${esc(say.missing)}</button></p></form></main>
+<aside id="unmaze-told" aria-labelledby="unmaze-told-name" hidden><div class="told-top"><h2 id="unmaze-told-name">${esc(say.told)}</h2><button type="button" class="shut-it" aria-label="${esc(say.close)}">×</button></div>
+<p>${esc(site.shared ? say.toldHere : say.toldAgent)}</p><p class="soft" data-walking hidden>${esc(say.toldWalking)}</p>
+<p class="does"><button type="button" data-copy>${esc(say.copyIt)}</button>${site.shared ? ` <button type="button" data-clear>${esc(say.startOver)}</button>` : ''} <output></output></p>
+<pre tabindex="0"></pre>
+<p class="soft">github.com/xblaauw/unmaze</p></aside>
 <div class="dock" id="unmaze-walk" hidden><div><p><strong></strong> <span id="unmaze-situation"></span></p><p class="does"><button type="button" data-end="done">${esc(say.done)}</button> <button type="button" data-end="gave-up">${esc(say.stuck)}</button> ${hint(say, say.thisGoal, say.goalHint)}</p></div></div>
 <div class="dock" id="unmaze-guide" hidden><div><p aria-live="polite"></p><p class="does"><button type="button" data-stop>${esc(say.stop)}</button> <button type="button" class="main" data-next>${esc(say.next)}</button></p></div></div>
 <output class="toast" role="status"></output>`;
@@ -176,7 +192,7 @@ const docks = ({ say, site }) => `${site.shared ? '' : `<form id="unmaze-note" c
  * The dashboard of one map. `since` is what changed since the last walk. `draw` makes it the page from which the pictures are drawn:
  * the same document in light colours, with another script.
  */
-export function dashboard(unmaze, results, current, { site = SERVED, since = null, draw = null } = {}) {
+export function dashboard(unmaze, results, current, { site = SERVED, since = null, draw = null, about = null } = {}) {
   const { brief } = unmaze, spoken = speak(brief?.lang);
   if (!unmaze.maps.length) return shell(esc(brief?.name || 'Unmaze'), `<main><section id="overview"><h1>${esc(brief?.name || 'Unmaze')}</h1><p>${esc(spoken.noMaps)}</p></section></main>`, { shared: site.shared }, { lang: spoken.lang });
   const map = unmaze.maps.find((m) => m.name === current) ?? firstMap(unmaze), a = results.get(map.name), d = context(unmaze, map, a, site);
@@ -189,7 +205,7 @@ export function dashboard(unmaze, results, current, { site = SERVED, since = nul
   const ways = a.journeys.map((j) => waysOf(d, j)), alone = (j) => a.journeys.filter((x) => x.goal === j.goal).length < 2;
   const parts = [...look.groups].sort((g, h) => (g.key === 'other') - (h.key === 'other') || h.pages.some((p) => p.id === 'index.html') - g.pages.some((p) => p.id === 'index.html'));
 
-  const body = `<header class="unmaze-bar"><a class="home" href="#overview">${esc(say.overview)}</a>${several ? `<div class="people" role="group" aria-label="${esc(say.seeAs)}">${[{ id: '', name: say.all }, ...people].map((u, i) => `<button type="button" data-as="${esc(u.id)}" aria-pressed="${!u.id}"${u.id ? ` class="who-${(i - 1) % 10}"` : ''}>${u.id ? person(u.id, 18) : esc(u.name)}</button>`).join('')}</div>` : ''}</header>
+  const body = `<header class="unmaze-bar"><a class="home" href="#overview">${esc(say.overview)}</a>${several ? `<div class="people" role="group" aria-label="${esc(say.seeAs)}">${[{ id: '', name: say.all }, ...people].map((u, i) => `<button type="button" data-as="${esc(u.id)}" aria-pressed="${!u.id}"${u.id ? ` class="who-${(i - 1) % 10}"` : ''}>${u.id ? person(u.id, 18) : esc(u.name)}</button>`).join('')}</div>` : ''}<button type="button" id="unmaze-told-open" aria-controls="unmaze-told" aria-expanded="false">${esc(say.kept)}</button></header>
 <main><section id="overview">
 <p class="soft">${esc([say.sketch, site.by].filter(Boolean).join(' · '))}</p>
 <h1>${esc(app)}</h1><p class="purpose" dir="auto">${esc(brief?.purpose)}</p>
@@ -222,7 +238,8 @@ ${docks(d)}`;
 
   const goalText = (j) => brief?.goals.find((g) => g.id === j.goal)?.text;
   return shell(esc(app), draw ? `${body}<div class="unmaze-over" role="status"><div><h1>${esc(app)}</h1><p>${esc(say.making)}</p><progress value="0"></progress></div></div>` : body, {
-    shared: site.shared, app, map: map.name, say: inBrowser(say), ...look.state,
+    shared: site.shared, app, map: map.name, about, say: inBrowser(say), ...look.state,
+    ...(site.shared && { unmaze: forTelling(brief, map) }),
     people: Object.fromEntries(people.map((u) => [u.id, u.name])), first: several ? people[0].id : null,
     journeys: map.journeys.map((j, i) => ({ goal: j.goal, title: [goalText(j), !alone(j) && j.title].filter(Boolean).join(': ') || j.title, situation: brief?.goals.find((g) => g.id === j.goal)?.start, start: j.steps[0], users: a.journeys[i].users, ways: ways[i] })),
     words: agreed.filter((w) => w.meaning).map(({ word, meaning, of, pattern, icon }) => ({ word, pattern, icon: drawIcon({ word, pattern, icon }, { beside: word }), about: `${meaning}${of.length ? `${/[.!?]$/.test(meaning) ? '' : '.'} ${say.belongsTo}: ${of.join(', ')}.` : ''}` })),
