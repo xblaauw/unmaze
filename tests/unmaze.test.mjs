@@ -1454,7 +1454,22 @@ test('a shared file has no agent, so it has no line to one and no session to end
   const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
   const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze), undefined, { site: { shared: true, map: (x) => `${x}.html` } });
   assert.match(html, /id="unmaze-told-open"/);
-  assert.doesNotMatch(html, /id="unmaze-(line|end|lost)"/);
+  assert.doesNotMatch(html, /id="unmaze-(line|end|lost|why)"/);
+});
+
+test('ending the session asks why, with the same answers as at the bottom, and a note that may stay empty', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze));
+  const why = html.split('<dialog id="unmaze-why"')[1].split('</dialog>')[0];
+  assert.deepEqual([...why.matchAll(/data-why="(\w+)"/g)].map((m) => m[1]), ['back', 'approve', 'stop']);
+  for (const id of ['hand-back', 'approve']) {
+    const name = html.match(new RegExp(`id="${id}">([^<]+)<`))[1];
+    assert.ok(why.includes(`<strong>${name}</strong>`), `${id} is called the same in both places`);
+  }
+  assert.match(why, /<label for="unmaze-why-note">[^<]*You can leave this empty/);
+  assert.doesNotMatch(why, /class="main"/, 'no answer stands out');
 });
 
 test('a line can be drawn as one of the blocks, and says the same to who reads it as text', async () => {
