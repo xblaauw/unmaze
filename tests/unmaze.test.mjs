@@ -1288,3 +1288,35 @@ test('a walk lets in the one other address that the user opens it at', async (t)
   assert.equal(s.server.address().address, '127.0.0.1');
   for (const wrong of ['preview.example.com', '*', 'file:///x']) assert.match(run(dir, 'walk', '--no-open', '--at', wrong).stderr, /--at needs a whole address/);
 });
+
+test('a walk does not start where nobody can open it, and says what to do', () => {
+  const { dir } = library(), { UNMAZE_BROWSER, BROWSER, DISPLAY, WAYLAND_DISPLAY, SSH_CONNECTION, WSL_DISTRO_NAME, ...env } = process.env;
+  const walk = (more) => spawnSync(process.execPath, [tool, 'walk', '--port', '0', '--dir', dir], { encoding: 'utf8', env: { ...env, ...more }, timeout: 20000 });
+  for (const more of [{ UNMAZE_BROWSER: 'none' }, { SSH_CONNECTION: '10.0.0.1 1 10.0.0.2 22' }, ...(process.platform === 'linux' ? [{}] : [])]) {
+    const out = walk(more);
+    assert.equal(out.status, 2, out.stdout);
+    assert.match(out.stderr, /there is no browser here[\s\S]*walk --at[\s\S]*walk --no-open[\s\S]*in the chat/);
+    assert.equal(out.stdout, '');
+  }
+});
+
+test('a walk says when the page is open, once, and when nobody opens it', async (t) => {
+  const { startServer } = await import('../skills/unmaze/scripts/lib/server.mjs');
+  const start = async (quiet) => {
+    const said = [], { dir } = library(), s = await startServer(dir, { port: 0, quiet, onOpen: () => said.push('open'), onQuiet: () => said.push('quiet') }), at = `127.0.0.1:${s.server.address().port}`;
+    t.after(() => s.server.close());
+    return { said, look: () => fetch(`http://${at}/`), tell: () => fetch(`http://${at}/_unmaze/event`, { method: 'POST', headers: { origin: `http://${at}` }, body: '{"type":"overview"}' }) };
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const one = await start(1500);
+  assert.equal((await one.look()).status, 200);
+  assert.deepEqual(one.said, [], 'that somebody asks for the address is not enough');
+  assert.equal((await one.tell()).status, 200);
+  await one.tell();
+  const two = await start(50);
+  await wait(1700);
+  assert.deepEqual(one.said, ['open']);
+  assert.deepEqual(two.said, ['quiet']);
+  await two.tell();
+  assert.deepEqual(two.said, ['quiet', 'open'], 'later is fine too');
+});

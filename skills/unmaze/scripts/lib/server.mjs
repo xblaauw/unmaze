@@ -14,7 +14,7 @@ const MAX_BODY = 64 * 1024;
 const TYPES = new Set(['visit', 'follow', 'note', 'walk-start', 'walk-end', 'prefer', 'hand-back', 'overview', 'look', 'judge']);
 const FIELDS = ['map', 'page', 'from', 'to', 'via', 'kind', 'text', 'walk', 'goal', 'journey', 'outcome', 'approved', 'back', 'as', 'tab', 'what', 'change', 'verdict', 'version'];
 
-export function startServer(dir, { port = 4747, tries = 20, onHandBack, at: seenAt = null } = {}) {
+export function startServer(dir, { port = 4747, tries = 20, onHandBack, onOpen, onQuiet, quiet = 3 * 60_000, at: seenAt = null } = {}) {
   // The one other address the user opens it at, when the agent passes it on from here. It is named when the walk starts, so no website can add itself.
   const other = seenAt && new URL(seenAt);
   const session = new Date().toISOString().replace(/[:.]/g, '-');
@@ -28,6 +28,10 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack, at: seen
     }
     appendFileSync(file, JSON.stringify({ t: new Date().toISOString(), ...event }) + '\n');
   };
+
+  // The page itself says that it is open. That an address was asked for says less: an agent does that too, to try it.
+  let opened = false, waiting = null;
+  const isOpen = () => { if (opened) return; opened = true; clearTimeout(waiting); onOpen?.(); };
 
   const server = createServer((req, res) => {
     const send = (status, body, type = 'text/html', more = {}) => {
@@ -57,6 +61,7 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack, at: seen
           const event = { type: e.type };
           for (const f of FIELDS) if (['string', 'number', 'boolean'].includes(typeof e[f])) event[f] = e[f];
           try { record(event); } catch (err) { return send(500, err.message, 'text/plain'); }
+          isOpen();
           if (event.type === 'hand-back') res.on('finish', () => setTimeout(() => onHandBack?.(file), 100));
           return send(200, '{"ok":true}', 'application/json');
         });
@@ -95,6 +100,8 @@ export function startServer(dir, { port = 4747, tries = 20, onHandBack, at: seen
       else reject(err);
     });
     server.on('listening', () => { try { writeFileSync(runningFile(dir), JSON.stringify({ port: server.address().port, session }), { mode: 0o600 }); } catch { /* then only its port tells */ } });
+    server.on('listening', () => { waiting = setTimeout(() => onQuiet?.(), quiet); waiting.unref(); });
+    server.on('close', () => clearTimeout(waiting));
     server.on('listening', () => resolve({ server, file, hasEvents: () => existsSync(file), url: `http://localhost:${server.address().port}/` }));
     server.listen(at, '127.0.0.1');
   });
