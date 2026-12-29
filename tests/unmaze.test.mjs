@@ -1357,3 +1357,49 @@ test('the page tells who walks the same as the agent reads, and names nothing of
   assert.ok(!text.includes(root) && !/Raw:|events\.jsonl/.test(text), 'no folder of this computer');
   assert.match(readFileSync(join(skill, 'scripts/lib/telling.mjs'), 'utf8'), /^(?![\s\S]*^import )/, 'it runs in a page');
 });
+
+test('during a walk nothing gives the way away', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { ofThisWalk, timeline } = await import('../skills/unmaze/scripts/lib/telling.mjs');
+  const { dir, map } = library();
+  const second = readFileSync(join(map, '_journeys.html'), 'utf8').match(/<section[\s\S]*<\/section>/)[0].replace('Take back', 'Straight from Home');
+  edit(join(map, '_journeys.html'), ['</body>', `${second}</body>`]);
+  const unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze)), { journeys } = JSON.parse(html.match(/window\.UNMAZE=(.*?);?<\/script>/)[1]);
+  assert.deepEqual(journeys.map((j) => j.title), ['Take back what was borrowed', 'Take back what was borrowed'], 'the goal, and not the name of the path');
+  assert.equal(new Set(journeys.map((j) => j.id)).size, 2, 'and still each is known by itself');
+  const event = (type, more) => ({ t: '2026-01-01T10:00:00.000Z', type, map: 'desk', ...more });
+  const steps = timeline(unmaze, [event('look', { what: 'showed the path index.html > loan.html' }), event('walk-start', { goal: 'G1' }), event('walk-end', { goal: 'G1', outcome: 'done' }),
+    event('look', { what: 'was shown the way for G1' }), event('walk-start', { goal: 'G1' }), event('note', { page: 'loan.html', text: 'It started G1 in desk' })]);
+  const own = ofThisWalk(steps);
+  assert.equal(own.length, 2);
+  assert.match(own[0], /started G1 in desk/);
+  assert.deepEqual(ofThisWalk(steps.slice(0, 1)), steps.slice(0, 1));
+  assert.match(readFileSync(join(skill, 'scripts/ui/unmaze.css'), 'utf8'), /\.walking \.page \.foot \{ display: none; \}/, 'nor what leads to a page');
+});
+
+test('a goal can be walked from the top, and the drawing can be skipped', async () => {
+  const { viewable } = await import('../skills/unmaze/scripts/lib/share.mjs');
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library();
+  const unmaze = readUnmaze(dir), served = dashboard(unmaze, analyseAll(unmaze));
+  for (const html of [served, viewable(dir)[0][1]].map(unscripted)) {
+    const places = ['id="unmaze-start"', 'id="views"', 'class="skip"', 'class="map"', 'id="unmaze-goals"'].map((x) => html.indexOf(x));
+    assert.ok(places.every((x) => x > 0));
+    assert.deepEqual(places, [...places].sort((a, b) => a - b), 'in this order');
+  }
+});
+
+test('in the view Goals each person has an icon that can be seen', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library();
+  edit(join(dir, 'brief.html'), ['<dt id="volunteer">', '<dt id="volunteer" data-icon="user">']);
+  const unmaze = readUnmaze(dir), goals = dashboard(unmaze, analyseAll(unmaze)).split('id="view-goals"')[1].split('role="tabpanel"')[0];
+  assert.match(goals, /<h3><svg [^>]*width="[1-9]\d*"/);
+  assert.doesNotMatch(goals, /width="0"/);
+});

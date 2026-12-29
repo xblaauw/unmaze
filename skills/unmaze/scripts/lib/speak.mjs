@@ -22,6 +22,13 @@ const ROWS = {
   yes: ['Yes', 'Ja', 'Ja', 'Oui', 'Sí'],
   gotStuck: ['No, I got stuck', 'Nee, ik liep vast', 'Nein, ich kam nicht weiter', 'Non, je suis resté bloqué', 'No, me quedé atascado'],
   onlyLooking: ['I was only looking', 'Ik keek alleen rond', 'Ich habe mich nur umgesehen', 'Je regardais seulement', 'Solo estaba mirando'],
+  startHere: ['Start by walking a goal: {x}', 'Begin met een doel lopen: {x}', 'Fang damit an, ein Ziel zu gehen: {x}', 'Commencez par parcourir un but : {x}', 'Empieza recorriendo un objetivo: {x}'],
+  nextGoal: ['A goal you have not walked yet: {x}', 'Een doel dat je nog niet liep: {x}', 'Ein Ziel, das du noch nicht gegangen bist: {x}', 'Un but que vous n’avez pas encore parcouru : {x}', 'Un objetivo que aún no has recorrido: {x}'],
+  allWalked: ['You have walked every goal here.', 'Je hebt hier elk doel gelopen.', 'Du bist hier jedes Ziel gegangen.', 'Vous avez parcouru tous les buts ici.', 'Has recorrido todos los objetivos de aquí.'],
+  seeGoals: ['See all goals', 'Bekijk alle doelen', 'Alle Ziele ansehen', 'Voir tous les buts', 'Ver todos los objetivos'],
+  walked: ['Walked. You said: “{x}”', 'Gelopen. Je zei: “{x}”', 'Gegangen. Du sagtest: „{x}“', 'Parcouru. Vous avez dit : « {x} »', 'Recorrido. Dijiste: «{x}»'],
+  endDone: ['Saved. Walk another goal if you like.', 'Bewaard. Loop nog een doel als je wilt.', 'Gespeichert. Geh noch ein Ziel, wenn du magst.', 'Enregistré. Parcourez un autre but si vous voulez.', 'Guardado. Recorre otro objetivo si quieres.'],
+  endStuck: ['Saved. Getting stuck is useful: it shows what to fix.', 'Bewaard. Vastlopen is nuttig: het laat zien wat er beter moet.', 'Gespeichert. Nicht weiterzukommen ist nützlich: Es zeigt, was besser werden muss.', 'Enregistré. Rester bloqué est utile : cela montre ce qu’il faut améliorer.', 'Guardado. Quedarse atascado es útil: muestra qué hay que mejorar.'],
   map: ['The map', 'De kaart', 'Die Karte', 'La carte', 'El mapa'],
   goals: ['What people come to do', 'Wat mensen komen doen', 'Was man hier erledigt', 'Ce qu’on vient y faire', 'Qué viene a hacer la gente'],
   goalsAbout: ['Walk it to try it yourself, without seeing the path. Or let it show you the way, with the button you need marked.', 'Loop het zelf, zonder het pad te zien. Of laat je de weg wijzen: dan is steeds de knop gemarkeerd die je nodig hebt.', 'Geh es selbst, ohne den Weg zu sehen. Oder lass dir den Weg zeigen: Dann ist immer der Knopf markiert, den du brauchst.', 'Parcourez-le vous-même, sans voir le chemin. Ou laissez-vous guider : le bouton à toucher est alors mis en évidence.', 'Recórrelo tú, sin ver el camino. O deja que te guíe: el botón que necesitas aparece marcado.'],
@@ -154,6 +161,7 @@ const ROWS = {
   smaller: ['Smaller', 'Kleiner', 'Kleiner', 'Plus petit', 'Más pequeño'],
   larger: ['Larger', 'Groter', 'Größer', 'Plus grand', 'Más grande'],
   fit: ['Fit', 'Passend', 'Passend', 'Ajuster', 'Ajustar'],
+  skip: ['Skip the drawing', 'Sla de tekening over', 'Die Zeichnung überspringen', 'Passer le dessin', 'Saltar el dibujo'],
   scrolls: ['The drawing, scrolls sideways', 'De tekening, schuift opzij', 'Die Zeichnung, lässt sich seitlich schieben', 'Le dessin, défile de côté', 'El dibujo, se desplaza de lado'],
   selected: ['What you selected', 'Wat je koos', 'Was du gewählt hast', 'Ce que vous avez choisi', 'Lo que elegiste'],
   linksBetween: ['Links between {x} and {y}', 'Links tussen {x} en {y}', 'Links zwischen {x} und {y}', 'Liens entre {x} et {y}', 'Enlaces entre {x} e {y}'],
@@ -195,7 +203,7 @@ const ROWS = {
   ready: ['Done. You can close this tab.', 'Klaar. Je kunt dit tabblad sluiten.', 'Fertig. Du kannst diesen Tab schließen.', 'Terminé. Vous pouvez fermer cet onglet.', 'Listo. Puedes cerrar esta pestaña.'],
 };
 /** What the page itself says while somebody uses it. The rest is written into the HTML. */
-const IN_BROWSER = ['goal', 'next', 'stop', 'toPath', 'wasIt', 'tap', 'leaves', 'noPage', 'cannot', 'cannotHere', 'typeFirst', 'saved', 'notSaved', 'isApproved', 'isBack', 'toAgent', 'scrolls', 'and', 'close', 'openPage', 'toFocus', 'leadsHere', 'leadsTo', 'between', 'to', 'back', 'fromHere', 'everyPage', 'byMenu', 'nothing', 'othersGoals', 'making', 'ready', 'copied', 'copyYourself', 'startOverSure', 'nothingYet'];
+const IN_BROWSER = ['startHere', 'nextGoal', 'allWalked', 'walked', 'endDone', 'endStuck', 'done', 'stuck', 'goal', 'next', 'stop', 'toPath', 'wasIt', 'tap', 'leaves', 'noPage', 'cannot', 'cannotHere', 'typeFirst', 'saved', 'notSaved', 'isApproved', 'isBack', 'toAgent', 'scrolls', 'and', 'close', 'openPage', 'toFocus', 'leadsHere', 'leadsTo', 'between', 'to', 'back', 'fromHere', 'everyPage', 'byMenu', 'nothing', 'othersGoals', 'making', 'ready', 'copied', 'copyYourself', 'startOverSure', 'nothingYet'];
 
 const SAY = LANGS.map((lang, i) => ({ lang, ...Object.fromEntries(Object.entries(ROWS).map(([k, row]) => [k, row[i]])) }));
 export const LANGUAGES = LANGS;
