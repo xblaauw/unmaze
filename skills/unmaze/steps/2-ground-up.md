@@ -101,6 +101,8 @@ Write it in the brief, one line for each state, with who brings it there. `data-
 </ol>
 ```
 
+Say what can come after what as well, with `data-from`, and `data-end` where it may stop: see [the order of a life](../reference/format.md#the-order-of-a-life). Take it from the answers. Where they do not tell, ask, and do not fill it in from what seems logical.
+
 The goals and actions use the same words in `data-done` and `data-does`, so `check` can tell which states nobody brings about.
 
 Settled when every state has someone or something that brings it about, and a way on. A thing that never changes, such as a product in a catalogue, has no life to settle.
@@ -131,6 +133,8 @@ These become the goals: see [5-improve.md](5-improve.md) for how to make them ch
 ## Look for what is missing
 
 Run `gaps` and go through its questions yourself first. Most have an obvious answer. Take the two or three that do not to the user. An empty square may be fine; what counts is that someone looked at it.
+
+Then run `prove`. It tries every order in which things can happen, and tells the shortest story of each that goes wrong. Take those to the user as a story, in the agreed words, and not as a list.
 
 ## Try it on real cases
 

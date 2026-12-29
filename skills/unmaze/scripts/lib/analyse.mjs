@@ -105,6 +105,7 @@ export function analyseBrief(brief, hasMaps = false) {
     if (!things.has(thing)) add('error', 'unknown-thing', `The brief describes the life of "${thing}", which is not among its things`);
     for (const s of states) {
       if (!s.id) add('error', 'no-id', `"${s.text}" in the life of ${thing} has no id`);
+      for (const f of s.from ?? []) if (f !== 'new' && !brief.lives.some((l) => l.thing === thing && l.states.some((x) => x.id === f))) add('error', 'unknown-state', `"${s.text}" in the life of ${thing} comes after "${f}", which is not in that life`);
       if (!s.by.length) add('warn', 'nobody-does', `Who or what makes it so that a ${thing} is "${s.text}"? (data-by)`);
       for (const u of s.by) if (!['outside', 'time'].includes(u) && !brief.users.some((x) => x.id === u)) add('error', 'unknown-user', `"${s.text}" in the life of ${thing} is done by "${u}", who is not in the brief`);
     }

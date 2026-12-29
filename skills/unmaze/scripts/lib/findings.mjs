@@ -13,6 +13,7 @@ export const RULES = {
   'duplicate-id': ['fix', 'An id is used more than once'],
   'unknown-thing': ['fix', 'A thing is not in the brief'],
   'unknown-user': ['fix', 'A user type is not in the brief'],
+  'unknown-state': ['fix', 'A state comes after one that is not in that life'],
   'unknown-requirement': ['fix', 'A requirement is not in the brief'],
   'unknown-capability': ['fix', 'A capability is not in the brief'],
   'unknown-goal': ['fix', 'A goal is not in the brief'],
