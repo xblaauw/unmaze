@@ -24,7 +24,7 @@ export const hint = (say, about, text) => {
   return `<span class="hint"><button type="button" aria-label="${esc(fill(say.explain, { x: about }))}" data-about="${esc(about)}" aria-describedby="${id}">?</button><span role="tooltip" id="${id}">${esc(text)}</span></span>`;
 };
 
-const ROUND = 9, PAD = 24, TILE = { w: 76, h: 36 };
+const ROUND = 2, PAD = 24, TILE = { w: 76, h: 36 };
 /** Arrowheads are 9 pixels, but thick lines need larger ones. */
 const HEAD = { groups: 13 };
 
@@ -98,14 +98,14 @@ function block(m, page, { x, y, w, h, small, tags, lines }) {
   const text = named(page.title, page.names, (title) => { const rows = twoLines(title, small ? 12 : lines ?? 99); return small
     ? (icon ? mark(page.kind, x + 48, y + 12) + (page.alike ? tag(cut(title, 24), h + 12) : '') : rows.map((row, i) => tag(row, h / 2 + 4 - (rows.length - 1) * 6.5 + i * 13)).join(''))
     : rows.map((row, i) => `<text x="${left}" y="${y + (tags ? 20 : h / 2 + 5 - (rows.length - 1) * 8 + i * 16)}"${within(row, x + w - left - 8)}</text>`).join('') + (tags ? `<text class="tag" x="${left}" y="${y + 36}">${esc(cut(tags, 29))}</text>` : ''); });
-  return `<a href="${esc(m.site.page(m.map.name, page.id))}" class="node${page.problem ? ' problem' : ''}${page.lost ? ' lost' : ''}" data-page="${esc(page.id)}" data-for="${esc(page.for.join(' '))}"${small ? ` data-tip="${esc(page.tip)}" aria-label="${esc(page.tip)}">` : `><title>${esc(page.title)}: ${esc(page.p.summary)}</title>`}`
-    + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${ROUND}"/>${icon}${text}<text class="step" x="${x + w - 6}" y="${y - 5}" text-anchor="end"></text></a>`;
+  return `<a href="${esc(m.site.page(m.map.name, page.id))}" class="node${page.problem ? ' problem' : ''}${page.lost ? ' lost' : ''}" data-page="${esc(page.id)}" data-for="${esc(page.for.join(' '))}"${page.tape ?? ''}${small ? ` data-tip="${esc(page.tip)}" aria-label="${esc(page.tip)}">` : `><title>${esc(page.title)}: ${esc(page.p.summary)}</title>`}`
+    + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${ROUND}"/>${page.tape ? `<path class="tape" d="M${x + 3} ${y + 1}v${h - 2}"/>` : ''}${icon}${text}<text class="step" x="${x + w - 6}" y="${y - 5}" text-anchor="end"></text></a>`;
 }
 
 /** One page as a block in a line of text. */
 const chip = (m, page) => {
   const icon = m.icon(page.id, { beside: page.word?.word, size: 24 });
-  return `<a class="node chip${icon && !page.alike ? ' drawn' : ''}" href="${esc(m.site.page(m.map.name, page.id))}" data-page="${esc(page.id)}" data-for="${esc(page.for.join(' '))}" data-tip="${esc(page.tip)}">${icon}${mark(page.kind)}<span class="name">${esc(page.title)}</span></a>`;
+  return `<a class="node chip${icon && !page.alike ? ' drawn' : ''}" href="${esc(m.site.page(m.map.name, page.id))}" data-page="${esc(page.id)}" data-for="${esc(page.for.join(' '))}"${page.tape ?? ''} data-tip="${esc(page.tip)}">${icon}${mark(page.kind)}<span class="name">${esc(page.title)}</span></a>`;
 };
 
 /** Links with the same start and end, as one line. */
@@ -299,7 +299,7 @@ function groupsView(m, groups, small) {
     const inside = small
       ? (icon ? `<text class="count" x="${x + 46}" y="${n.y + 5}">${g.pages.length}</text>` : `<text class="tag" x="${n.x}" y="${n.y + 4}" text-anchor="middle">${esc(cut(g.name, 13))}</text>`)
       : `<text class="title" x="${x + (icon ? 43 : 10)}" y="${y + 24}">${esc(cut(g.name, 20))}</text>` + g.pages.map((p, r) => `<g class="node row" data-page="${esc(p.id)}" data-for="${esc(p.for.join(' '))}"><title>${esc(p.title)}</title>${named(p.title, p.names, (t) => `<text x="${x + 24}" y="${y + 50 + r * ROW}">${esc(cut(t, 27))}</text>`)}<g>${mark(p.kind, x + 8, y + 40 + r * ROW)}</g><text class="step" x="${x + n.w - 6}" y="${y + 50 + r * ROW}" text-anchor="end"></text></g>`).join('');
-    return `<g class="box" role="button" tabindex="0" data-pages="${esc(g.pages.map((p) => p.id).join(' '))}" data-name="${esc(g.name)}" data-for="${esc(uniq(g.pages.flatMap((p) => p.for)).join(' '))}" aria-label="${esc(g.name)}, ${fill(m.say.pages, { n: g.pages.length })}"${small ? ` data-tip="${esc(g.name)}"` : ''}><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}" rx="${ROUND}"/>${icon}${inside}</g>`;
+    return `<g class="box" role="button" tabindex="0"${g.tape ?? ''} data-pages="${esc(g.pages.map((p) => p.id).join(' '))}" data-name="${esc(g.name)}" data-for="${esc(uniq(g.pages.flatMap((p) => p.for)).join(' '))}" aria-label="${esc(g.name)}, ${fill(m.say.pages, { n: g.pages.length })}"${small ? ` data-tip="${esc(g.name)}"` : ''}><rect x="${x}" y="${y}" width="${n.w}" height="${n.h}" rx="${ROUND}"/>${icon}${inside}</g>`;
   }).join('\n');
   return svg(small ? 'small' : 'full', 'groups', frame(nodes, seen), `${lines.map(([line]) => line).join('\n')}\n${lines.map(([, number]) => number).join('\n')}\n${boxes}`);
 }
@@ -379,6 +379,8 @@ export function views({ map, a, brief, agreed, sees, person, controls, site, say
   const m = model({ map, a, brief, agreed, sees, site, say });
   const icons = [...m.pages.values()].some((p) => p.word?.icon);
   const groups = groupsOf(m, agreed);
+  // Each group has its tape: one colour, the same in every view. What belongs to nothing has none.
+  groups.filter((g) => g.key !== 'other' && g.key !== 'start').forEach((g, i) => { g.tape = ` data-tape="${i % 12}"`; for (const page of g.pages) page.tape = g.tape; });
   const both = (draw) => draw(false) + (icons ? draw(true) : '');
   const drawn = {
     clicks: () => both((small) => clicksView(m, a, small, icons)),
