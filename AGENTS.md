@@ -25,7 +25,7 @@ Never make a test weaker to get it to pass. A change in what the tool does comes
 
 ## What has to stay true
 
-- **No dependencies.** Only what Node.js 18 has built in, on Linux, macOS and Windows. No `package.json`, no build step.
+- **No dependencies.** Only what Node.js 18 has built in, on Linux and Windows. No `package.json`, no build step.
 - **No network.** Everything stays on the computer of the user. Servers listen on 127.0.0.1 only.
 - **Work of the user is never lost.** A kept version does not change. Opening a zip or upgrading a folder does not write over what is there. Zips and folders of older versions keep working.
 - **A map or a zip can come from a stranger.** Pages go through `clean()` in `lib/safe.mjs`, the Content Security Policy stays, and `lib/zip.mjs` refuses everything unusual. The tests with hostile input guard this.
@@ -42,7 +42,7 @@ Never make a test weaker to get it to pass. A change in what the tool does comes
 
 ## Commits and pull requests
 
-- Work on a branch and open a pull request to `main`. It is merged when the tests pass on Linux and Windows. They do not run on macOS, where the wait is too long: say so when a change could work differently there.
+- Work on a branch and open a pull request to `main`. It is merged when the tests pass on Linux and Windows.
 - Say what changes for the user, and what you did not try.
 - Something a user notices raises `version` in `SKILL.md`: the middle number for new or changed behaviour, the last one for a fix.
 - No lines that say which tool or machine made the change.
