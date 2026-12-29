@@ -107,6 +107,7 @@ export function timeline(unmaze, events) {
       look: () => `${e.what} (${e.map})`,
       judge: () => `said ${e.verdict || 'nothing yet'} to the change "${e.change}"${e.text ? `: ${e.text}` : ''}`,
       prefer: () => `prefers ${e.map}`,
+      'end-session': () => 'ended the session',
       'hand-back': () => (e.approved ? `approved ${e.map}` : 'handed back'),
     }[e.type]?.() ?? e.type;
     return `- ${e.t.slice(11, 19)} +${waited}s ${what}${tabs.indexOf(e.tab) > 0 ? ` [tab ${tabs.indexOf(e.tab) + 1}]` : ''}`;
@@ -127,9 +128,10 @@ export function tell(unmaze, events, { by, raw, open } = {}) {
 
   out.push(`# Unmaze session`, '', ...(typeof by === 'string' ? [`Walked by ${by}.`] : []), `${events.length} events over ${mins} min.${raw ? ` Raw: ${raw}` : ''}`, '');
 
-  const end = events.filter((e) => e.type === 'hand-back').pop();
+  const end = events.filter((e) => e.type === 'hand-back').pop(), ended = events.filter((e) => e.type === 'end-session').pop();
   out.push('## Verdict', '');
-  if (!end) out.push(`${open ?? 'Not handed back: the session stopped before the user finished.'} Do not treat any map as approved.`);
+  if (!end && ended) out.push('The user ended the session. No map is approved, and no changes are asked for. Read what is kept below and ask what they want to do next. Do not start another walk before they say so.');
+  else if (!end) out.push(`${open ?? 'Not handed back: the session stopped before the user finished.'} Do not treat any map as approved.`);
   else if (end.approved) {
     const map = maps.get(end.map);
     const covered = map ? goalsOf(map, unmaze.brief) : [];
@@ -139,7 +141,7 @@ export function tell(unmaze, events, { by, raw, open } = {}) {
       : `APPROVED map "${end.map}".`);
   }
   else out.push('Handed back for changes. No map is approved.');
-  if (end?.text) out.push('', quote(end.text));
+  if ((end ?? ended)?.text) out.push('', quote((end ?? ended).text));
   const prefer = events.filter((e) => e.type === 'prefer').pop();
   if (prefer) out.push('', `Prefers map "${prefer.map}".`);
 

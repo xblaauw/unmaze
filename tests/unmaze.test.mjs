@@ -1425,3 +1425,34 @@ test('the agreed words come before the map that is built from them', async () =>
   const [start, words, map] = ['id="unmaze-start"', '<table class="words">', 'id="views"'].map((x) => html.indexOf(x));
   assert.ok(start > 0 && start < words && words < map, `${start} ${words} ${map}`);
 });
+
+test('ending the session tells the agent that nothing was approved or asked for', async () => {
+  const { startServer } = await import('../skills/unmaze/scripts/lib/server.mjs');
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { readEvents } = await import('../skills/unmaze/scripts/lib/report.mjs');
+  const { tell } = await import('../skills/unmaze/scripts/lib/telling.mjs');
+  const { dir } = library();
+  let ended;
+  const over = new Promise((r) => { ended = r; }), s = await startServer(dir, { port: 0, onHandBack: ended });
+  try {
+    const url = s.url.replace('localhost', '127.0.0.1'), html = await (await fetch(url)).text();
+    for (const id of ['unmaze-line', 'unmaze-end', 'unmaze-lost']) assert.match(html, new RegExp(`id="${id}"`));
+    // The class that hides things is called off: a line that is cut has to be seen.
+    assert.match(readFileSync(join(skill, 'scripts/ui/unmaze.js'), 'utf8'), /line\.classList\.toggle\('broken', !on\)/);
+    const post = (event) => fetch(`${url}_unmaze/event`, { method: 'POST', headers: { origin: url.slice(0, -1) }, body: JSON.stringify(event) });
+    assert.equal((await post({ type: 'end-session', map: 'desk', text: 'Tomorrow more' })).status, 200);
+    const said = tell(readUnmaze(dir), readEvents(await over));
+    assert.match(said, /The user ended the session\. No map is approved, and no changes are asked for\./);
+    assert.match(said, /> Tomorrow more/);
+    assert.doesNotMatch(said, /Handed back|APPROVED/);
+  } finally { s.server.close(); s.server.closeAllConnections?.(); }
+});
+
+test('a shared file has no agent, so it has no line to one and no session to end', async () => {
+  const { readUnmaze } = await import('../skills/unmaze/scripts/lib/parse.mjs');
+  const { analyseAll } = await import('../skills/unmaze/scripts/lib/analyse.mjs');
+  const { dashboard } = await import('../skills/unmaze/scripts/lib/render.mjs');
+  const { dir } = library(), unmaze = readUnmaze(dir), html = dashboard(unmaze, analyseAll(unmaze), undefined, { site: { shared: true, map: (x) => `${x}.html` } });
+  assert.match(html, /id="unmaze-told-open"/);
+  assert.doesNotMatch(html, /id="unmaze-(line|end|lost)"/);
+});
