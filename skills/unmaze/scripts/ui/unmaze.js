@@ -17,10 +17,18 @@
   };
   const tab = store.get('tab') ?? Math.random().toString(36).slice(2, 8);
   store.set('tab', tab);
+  // Where no agent listens, what somebody does is kept in the browser, for them to copy. Of this version and map only.
+  const DIARY = `unmaze-diary-${C.about ?? C.app}-${C.map}`;
+  const diary = {
+    read() { try { const list = JSON.parse(localStorage.getItem(DIARY)); return Array.isArray(list) ? list : memory.diary ?? []; } catch { return memory.diary ?? []; } },
+    write(list) { memory.diary = list; try { if (list.length) localStorage.setItem(DIARY, JSON.stringify(list)); else localStorage.removeItem(DIARY); } catch { /* then only until it is closed */ } },
+  };
+  let showTold = () => {};
   const post = async (event) => {
-    if (C.shared) return; // nobody is listening, and the overview says so
+    if (C.shared) { diary.write([...diary.read(), JSON.parse(JSON.stringify({ t: new Date().toISOString(), ...event, tab }))]); showTold(); return; }
     const res = await fetch('/_unmaze/event', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...event, tab }) });
     if (!res.ok) throw new Error(await res.text());
+    showTold();
   };
   const quietly = (event) => post(event).catch(() => {}); // a missed click must not get in the way
   const look = (what) => quietly({ type: 'look', map: C.map, page: here ?? undefined, what });
@@ -256,9 +264,66 @@
     $$('[data-guide]', over).forEach((b) => b.addEventListener('click', () => startGuide(Number(b.dataset.guide))));
 
     const graphs = onOverview();
+    onTold(walk);
     const again = performance.getEntriesByType('navigation')[0]?.type === 'back_forward', start = at();
     mark(location.hash || '#overview');
     arrive(start, again);
+  }
+
+  /** What is kept, at the side, while it happens. It is what the agent reads, but not during a walk: it says what the way was meant to be. */
+  function onTold(walk) {
+    const side = $('#unmaze-told'), open = $('#unmaze-told-open'), box = $('pre', side), says = $('output', side);
+    let text = '', asked = 0;
+    const get = async () => {
+      if (!C.shared) return (await fetch('/_unmaze/told')).json();
+      const events = diary.read();
+      return { told: events.length ? TELLING.tell(C.unmaze, events, { open: 'Walked in a shared file, where nothing can be handed back.' }) : '', steps: TELLING.timeline(C.unmaze, events) };
+    };
+    showTold = async () => {
+      if (side.hidden) return;
+      const mine = ++asked;
+      try {
+        const { told, steps } = await get(), walking = !!walk();
+        if (mine !== asked) return; // a later one is on its way
+        const order = steps.length ? `## Everything in order\n\n${steps.join('\n')}` : '';
+        text = walking ? order : [told, order].filter(Boolean).join('\n\n');
+        $('[data-walking]', side).hidden = !walking;
+        const low = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        if (box.textContent !== (text || say.nothingYet)) { box.textContent = text || say.nothingYet; says.textContent = ''; }
+        if (low) box.scrollTop = box.scrollHeight;
+      } catch { /* what was there stays */ }
+      $('[data-copy]', side).disabled = !text;
+    };
+    const turn = (on) => {
+      side.hidden = !on;
+      document.body.classList.toggle('told', on);
+      open.hidden = on;
+      open.setAttribute('aria-expanded', String(on));
+      dispatchEvent(new Event('resize')); // the graphs have another width now
+      return showTold();
+    };
+    const choose = (on) => { liked.set('told', on ? 'open' : 'shut'); turn(on); (on ? $('.shut-it', side) : open).focus(); };
+    open.addEventListener('click', () => choose(true));
+    $('.shut-it', side).addEventListener('click', () => choose(false));
+    side.addEventListener('keydown', (e) => { if (e.key === 'Escape') choose(false); });
+    addEventListener('focus', () => showTold()); // another tab can have gone on
+
+    $('[data-copy]', side).addEventListener('click', async () => {
+      const all = TELLING.message(C.app, [C.about, `Map: "${C.map}"`].filter(Boolean).join('\n'), text);
+      try { await navigator.clipboard.writeText(all); says.textContent = say.copied; return; } catch { /* the older way, then */ }
+      const area = document.createElement('textarea');
+      area.value = all;
+      area.readOnly = true;
+      side.append(area);
+      area.select();
+      let done = false;
+      try { done = document.execCommand('copy'); } catch { /* then by hand */ }
+      if (done) { area.remove(); says.textContent = say.copied; return; }
+      says.textContent = say.copyYourself;
+      area.addEventListener('blur', () => area.remove());
+    });
+    $('[data-clear]', side)?.addEventListener('click', () => { if (confirm(say.startOverSure)) { diary.write([]); store.set('walk', null); location.reload(); } });
+    turn(innerWidth >= 1000 && liked.get('told') !== 'shut');
   }
 
   /** The graphs, and what goes with them on the overview. Gives back what has to happen when somebody comes there, or looks as another person. */

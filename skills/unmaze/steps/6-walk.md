@@ -9,13 +9,14 @@ Run `walk` in the background, so you hear when it ends. It opens the browser. Te
 - the names at the top show the map as one user type gets it, starting with the one who comes first
 - "Walk it" gives them a goal without showing the intended path. "Show me the way" is something else: it marks the button they need on each page, and does not count as a walk. Suggest "Walk it" first, since somebody who has seen the way can no longer show whether it can be found
 - they can leave a note on any page, or say what they expected to find there
+- "Kept" at the top shows what you get to read, while it happens. During a walk it holds only their own steps, so that it does not give the way away. They can copy it for somebody else, with the version in it
 - at the end, hand back for changes or approve a map
 
 **Can the user open it?** The address works on the computer where you run. In another app, on a phone or in the cloud, localhost is not theirs. Then it is up to you to bring the page to them, with what your surroundings offer: a preview, a forwarded port, a browser that is built in. Start it with the address that they will open: `walk --at https://<that address>`. Without `--at` everything but localhost is refused. Where there is no browser at all `walk` does not start, and says what you can do.
 
 - Use only a way that is private to the user. If others could open the address, or it goes through a service that the user does not use yet, ask first: the map can be confidential.
 - **Know that it is open, do not assume it.** `walk` prints "The page is open in a browser" when it is. Look at its output before you say that they can begin, and again after a few minutes: when nobody has opened it, it says so then. Ask the user what they see.
-- Is there no such way? Say so. Let them look at `open-me.html` from a zip that `share` makes, and ask for their notes in the chat, page by page: that file has no box for notes and saves nothing.
+- Is there no such way? Say so, and give them the `open-me.html` from a zip that `share` makes. They can walk it and leave notes there. Then they open "Kept" at the top, copy, and paste it in the chat: SKILL.md says how to read that.
 
 Then wait. Do not change the maps while they are walking. Everything they do is saved in `walks/`, together with the version they saw, so you can change the maps freely afterwards.
 
