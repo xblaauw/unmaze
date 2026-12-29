@@ -42,7 +42,7 @@ Never make a test weaker to get it to pass. A change in what the tool does comes
 
 ## Commits and pull requests
 
-- Work on a branch and open a pull request to `main`. It is merged when the tests pass on every system.
+- Work on a branch and open a pull request to `main`. It is merged when the tests pass on Linux and Windows. They do not run on macOS, where the wait is too long: say so when a change could work differently there.
 - Say what changes for the user, and what you did not try.
 - Something a user notices raises `version` in `SKILL.md`: the middle number for new or changed behaviour, the last one for a fix.
 - No lines that say which tool or machine made the change.
