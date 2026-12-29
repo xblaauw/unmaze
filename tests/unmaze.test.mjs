@@ -1236,3 +1236,13 @@ test('the fixed words are there in every language, with the same blanks', async 
       assert.ok(say[key], `${key} in ${lang}`); assert.equal(blanks(say[key]), blanks(text), `${key} in ${lang}`); }
   }
 });
+
+test('on a page only the way that is shown has a colour', () => {
+  const css = readFileSync(join(skill, 'scripts/ui/unmaze.css'), 'utf8'), render = readFileSync(join(skill, 'scripts/lib/render.mjs'), 'utf8');
+  const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, does]) => [on.trim(), does]);
+  const coloured = rules.filter(([on, does]) => /\.(page|go|action|here)\b/.test(on) && /var\(--(main|on|who)\b/.test(does)).map(([on]) => on);
+  assert.deepEqual(coloured, ['.here']);
+  assert.ok(rules.some(([on, does]) => on === '.page a' && /color: inherit/.test(does)), 'a link on a page does not take the colour of links elsewhere');
+  assert.ok(rules.some(([on, does]) => on.startsWith('.page') && on.includes(':focus-visible') && /outline: 2px dashed/.test(does)), 'what has the focus does not look like what the way points at');
+  assert.doesNotMatch(render, /class="main" data-end/, 'no answer about a walk stands out');
+});
