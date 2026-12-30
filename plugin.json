@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "unmaze",
+  "version": "0.13.1",
+  "description": "Turn an app idea into its information architecture, sitemap and user flows, as linked pages you can click through, before UI design.",
+  "author": {
+    "name": "xblaauw",
+    "url": "https://github.com/xblaauw"
+  },
+  "homepage": "https://github.com/xblaauw/unmaze",
+  "repository": "https://github.com/xblaauw/unmaze",
+  "license": "MIT",
+  "keywords": [
+    "information-architecture",
+    "sitemap",
+    "user-flows",
+    "app-planning",
+    "app-idea",
+    "wireframe",
+    "ux",
+    "product-design",
+    "agent-skills"
+  ]
+}

@@ -1,11 +1,11 @@
 ---
 name: unmaze
-description: "Untangle the idea for a multi-page app before designing or building it. The step before a visual design skill such as Impeccable or frontend-design: the user pours out their whole idea, and this skill takes it apart and builds it back up, from why and for whom, to what it is about, to the pages and paths. Use when the user has an idea for an app, platform or other system people move through, in any language or framework; wants to plan, map, structure or restructure one; is about to design or build a new multi-page app; adds a feature, user type or role that changes navigation; finds an existing app confusing or hard to navigate; or gives a .zip or pastes a walk that Unmaze made. Produces a short brief and a folder of plain linked HTML pages the user can walk through in the browser. Not for landing pages, single-page sites or one-screen tools, nor for visual design or technical architecture."
+description: "Untangle the idea for a multi-page app before designing or building it. The step before a visual design skill such as Impeccable or frontend-design: the user pours out their whole idea, and this skill takes it apart and builds it back up, from why and for whom, to what it is about, to the pages and paths. Use when the user has an idea for an app, platform or other system people move through, in any language or framework; wants the information architecture, sitemap or user flows of one, or to plan, map, structure or restructure it; is about to design or build a new multi-page app; adds a feature, user type or role that changes navigation; finds an existing app confusing or hard to navigate; or gives a .zip or pastes a walk that Unmaze made. Produces a short brief and a folder of plain linked HTML pages the user can walk through in the browser. Not for landing pages, single-page sites or one-screen tools, nor for visual design or technical architecture."
 license: MIT
 compatibility: Requires Node.js 18 or later. No packages to install and no internet access needed. Starting subagents is used when the agent can, and is optional.
 metadata:
   author: xblaauw
-  version: "0.13.0"
+  version: "0.13.1"
 ---
 
 # Unmaze

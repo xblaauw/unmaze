@@ -1,0 +1,13 @@
+{
+  "name": "xblaauw-unmaze",
+  "description": "Turn an app idea into its information architecture, sitemap and user flows, as linked pages you can click through, before UI design.",
+  "owner": {
+    "name": "xblaauw"
+  },
+  "plugins": [
+    {
+      "name": "unmaze",
+      "source": "./"
+    }
+  ]
+}

@@ -45,5 +45,5 @@ Never make a test weaker to get it to pass. A change in what the tool does comes
 
 - Work on a branch and open a pull request to `main`. It is merged when the tests pass on Linux and Windows.
 - Say what changes for the user, and what you did not try.
-- Something a user notices raises `version` in `SKILL.md`: the middle number for new or changed behaviour, the last one for a fix.
+- Something a user notices raises `version` in `SKILL.md`, `plugin.json` and `.claude-plugin/plugin.json`: the middle number for new or changed behaviour, the last one for a fix.
 - No lines that say which tool or machine made the change.
