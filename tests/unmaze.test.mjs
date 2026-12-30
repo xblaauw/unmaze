@@ -342,7 +342,7 @@ test('a shared zip can be looked at without a server, and opened to go on with',
   assert.deepEqual(sources(now), sources(dir));
   for (const f of sources(dir)) assert.equal(readFileSync(join(now, f), 'utf8'), readFileSync(join(dir, f), 'utf8'), f);
   assert.match(run(there, 'versions').stdout, /^001 As shared on /);
-  assert.match(files.get('open-me.html'), /img-src data:;[\s\S]*<link rel="icon" href="data:,">/, 'no browser asks for a favicon.ico');
+  assert.match(files.get('open-me.html'), /img-src data:;[\s\S]*<link rel="icon" href="data:image\/svg\+xml,[^"]+">/, 'no browser asks for a favicon.ico');
   // Without ids nobody can say that it is the same app, so it never goes into a folder that is there.
   writeFileSync(join(now, 'log.md'), 'mine');
   const twice = run(there, 'open', zip);

@@ -23,8 +23,11 @@ const telling = () => `const TELLING=(()=>{${readFileSync(new URL('./telling.mjs
 const list = (s) => (s ?? '').split(/[\s,]+/).filter(Boolean);
 const textOf = (n) => (typeof n === 'string' ? n : n.children.map(textOf).join(''));
 
+// The tidy half of the logo, for the browser tab. It is in the page, since nothing may come from outside.
+const ICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2317191b' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23ffd400' stroke-width='4' d='M8 16L24 8M8 16l16 8'/%3E%3Cpath fill='%23fff' d='M3 11h10v10H3zM19 3h10v10H19zM19 19h10v10H19z'/%3E%3C/svg%3E`;
+
 /** One whole document, with its style, script and data inside. `title` and `body` are HTML already. */
-const shell = (title, body, state, { lang = 'en', kind = '', light = false, script = 'unmaze.js' } = {}) => `<!doctype html><html lang="${lang}"${light ? ' class="light"' : ''}><head><meta charset="utf-8">${state.shared ? policy.replace("connect-src 'self'; ", '') : policy}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="icon" href="data:,"><style nonce="${nonce}">${ui('unmaze.css')}</style></head><body${kind && ` class="${kind}"`}>${body}<script nonce="${nonce}">window.UNMAZE=${json(state)}</script><script nonce="${nonce}">${script === 'unmaze.js' ? telling() : ''}${ui(script)}</script></body></html>`;
+const shell = (title, body, state, { lang = 'en', kind = '', light = false, script = 'unmaze.js' } = {}) => `<!doctype html><html lang="${lang}"${light ? ' class="light"' : ''}><head><meta charset="utf-8">${state.shared ? policy.replace("connect-src 'self'; ", '') : policy}<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="icon" href="${ICON}"><style nonce="${nonce}">${ui('unmaze.css')}</style></head><body${kind && ` class="${kind}"`}>${body}<script nonce="${nonce}">window.UNMAZE=${json(state)}</script><script nonce="${nonce}">${script === 'unmaze.js' ? telling() : ''}${ui(script)}</script></body></html>`;
 
 const fold = (title, body) => `<details class="fold"><summary>${title}</summary>${body}</details>`;
 const scroll = (table) => `<div class="scroll">${table}</div>`;
