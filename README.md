@@ -1,3 +1,5 @@
+<img src=".github/logo.svg" width="240" alt="A tangled network, an arrow, and a tidy network">
+
 # Unmaze
 
 An idea for an app arrives as a tangle: people, features, screens, worries and exceptions, all at once. Design it like that and the app becomes the maze.
