@@ -52,6 +52,12 @@ test('SKILL.md follows the Agent Skills format', () => {
   assert.equal(fields.name, 'unmaze');
   assert.ok(fields.description.length > 0 && fields.description.length <= 1024);
   assert.ok(fields.compatibility.length <= 500);
+  // The plugin files, for the directories of Claude, OpenAI and GitHub, say the same version.
+  const [version] = head.match(/(?<=^  version: ")[^"]+/m);
+  for (const f of ['plugin.json', '.claude-plugin/plugin.json']) {
+    const plugin = JSON.parse(readFileSync(join(skill, '../..', f), 'utf8'));
+    assert.deepEqual([plugin.name, plugin.version], ['unmaze', version], f);
+  }
 });
 
 test('every link between the files of the skill leads somewhere', () => {

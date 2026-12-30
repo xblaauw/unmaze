@@ -1,10 +1,10 @@
-<img src=".github/logo.svg" width="240" alt="A tangled network, an arrow, and a tidy network">
+![A tangled network, an arrow, and a tidy network](.github/logo.svg)
 
 # Unmaze
 
 An idea for an app arrives as a tangle: people, features, screens, worries and exceptions, all at once. Design it like that and the app becomes the maze.
 
-Unmaze is a skill for coding agents that untangles the idea **before** anyone designs or builds. You pour everything out. The agent takes it apart and builds it back up with you: why, for whom, what it is about, what happens to it, what people come to do. Then it draws the app as bare linked pages that you can walk through in your browser.
+Unmaze is a skill for coding agents that untangles the idea **before** anyone designs or builds. You pour everything out. The agent takes it apart and builds it back up with you: why, for whom, what it is about, what happens to it, what people come to do. Then it draws the app as bare linked pages that you can walk through in your browser. Designers call this the information architecture, the sitemap and the user flows.
 
 It is the step before a visual design skill. First: what is it, for whom, and how do people get through it? Then: what does it look like?
 
@@ -16,6 +16,12 @@ With the [skills installer](https://github.com/vercel-labs/skills), which puts i
 
 ```sh
 npx skills add xblaauw/unmaze
+```
+
+Or as a plugin, in Claude Code:
+
+```
+/plugin install unmaze --marketplace xblaauw/unmaze
 ```
 
 Or by hand: copy the folder `skills/unmaze` into the folder where your agent looks for skills, for instance `.claude/skills/` for Claude Code or `.agents/skills/` for agents that share that folder.
